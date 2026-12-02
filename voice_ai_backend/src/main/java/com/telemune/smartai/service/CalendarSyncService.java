@@ -47,7 +47,7 @@ import java.util.regex.Pattern;
 
 /**
  * Real calendars linked to an agent (table calendar_accounts) and the agent's free/busy check before it books.
- * Providers: Google Calendar and Microsoft 365 / Outlook.com (OAuth sign-in, keys in keys.env: calendar.google.*,
+ * Providers: Google Calendar and Microsoft 365 / Outlook.com (OAuth sign-in, keys in application.properties: calendar.google.*,
  * calendar.microsoft.*) and CalDAV (Yahoo, iCloud, Zoho, any other) with an app password.
  * Tokens and passwords are stored encrypted (SecretBox) and never logged.
  *
@@ -192,12 +192,15 @@ public class CalendarSyncService {
    *    or https://tryai.telemune.com/televoiceAi/voiceApi/calendar/oauth2/callback (live; the server sends "tsa-" sign-ins to us).
    * 2. else calendar.oauth.redirect-base (or the page's own address) + /api/calendar-oauth/<provider>/callback.
    */
+  /** The page's site address, optionally with a folder (e.g. https://tryai.telemune.com/smart-ai). */
+  private static final String SITE = "^https?://[A-Za-z0-9.\\-]+(:\\d{1,5})?(/[A-Za-z0-9._~%\\-]+)*/?$";
+
   public String redirectUri(String provider, String origin) {
     String exact = prop("calendar." + provider + ".redirect-uri", "");
     if (!exact.isEmpty()) return exact;
     String base = prop("calendar.oauth.redirect-base", "");
     if (base.isEmpty()) {
-      if (origin == null || !origin.matches("^https?://[A-Za-z0-9.\\-]+(:\\d{1,5})?$")) throw ApiException.bad("Can't tell this site's address; set calendar.oauth.redirect-base in keys.env.");
+      if (origin == null || !origin.matches(SITE)) throw ApiException.bad("Can't tell this site's address; set calendar.oauth.redirect-base in application.properties.");
       base = origin;
     }
     return base.replaceAll("/+$", "") + "/api/calendar-oauth/" + provider + "/callback";
@@ -206,13 +209,13 @@ public class CalendarSyncService {
   public String startOAuth(String provider, String userId, Map<String, Object> agent, String origin) {
     if (!List.of("google", "microsoft").contains(provider)) throw ApiException.bad("Unknown provider.");
     if (!configured(provider)) throw ApiException.bad(("google".equals(provider) ? "Google" : "Microsoft")
-        + " sign-in isn't set up on this server yet. The SuperAdmin adds its client ID and secret to keys.env (see the calendar setup guide).");
+        + " sign-in isn't set up on this server yet. The SuperAdmin adds its client ID and secret to application.properties (see the calendar setup guide).");
     pending.values().removeIf(p -> p.at().isBefore(Instant.now().minus(Duration.ofMinutes(10))));
     byte[] s = new byte[24], v = new byte[32];
     RNG.nextBytes(s); RNG.nextBytes(v);
     // every sign-in starts with the same marker, so a shared live address can send ours to this app and the rest elsewhere
     String state = prop("calendar.oauth.state-prefix", "tsa-") + b64url(s), verifier = b64url(v), redirect = redirectUri(provider, origin);
-    String back = origin != null && origin.matches("^https?://[A-Za-z0-9.\\-]+(:\\d{1,5})?$") ? origin : "";
+    String back = origin != null && origin.matches(SITE) ? origin.replaceAll("/+$", "") : "";
     String challenge;
     try { challenge = b64url(MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII))); }
     catch (Exception e) { throw new IllegalStateException(e); }

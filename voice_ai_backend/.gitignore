@@ -4,6 +4,9 @@ data/
 logs/
 target/
 keys.env
+*.migrated-*
+# the one settings file (secrets); application.properties.example is committed
+/application.properties
 
-# copies of .env / keys.env kept by the SuperAdmin server-config editor
+# copies of application.properties kept by the SuperAdmin settings editor
 config-backups/

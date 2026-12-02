@@ -21,7 +21,8 @@ import java.util.Map;
 /**
  * App settings. Layers, last wins:
  * defaults.json ← MySQL app_config (shared settings, one JSON per section) ← the active agent's own setup ← env overrides.
- * config.json (voice_ai_backend folder) only seeds app_config on first start.
+ * Two places for settings only: this table (app_config) and the backend's application.properties. defaults.json
+ * (inside the jar) seeds app_config on first start.
  * Env overrides (optional): OPENAI_MODEL, OPENAI_TTS_MODEL, OPENAI_REASONING_EFFORT.
  */
 @Service
@@ -48,20 +49,9 @@ public class AppConfigService {
     return home;
   }
 
-  private Map<String, Object> readConfigFile() {
-    Path f = home.resolve("config.json");
-    if (!Files.exists(f)) return new LinkedHashMap<>();
-    try {
-      return J.readMap(Files.readString(f));
-    } catch (Exception e) {
-      log.warn("config.json is invalid, using defaults: {}", e.getMessage());
-      return new LinkedHashMap<>();
-    }
-  }
-
-  /** First start: copy config.json (over defaults) into app_config for any section that isn't there yet. */
+  /** First start: copy defaults.json into app_config for any section that isn't there yet. */
   public void seed() {
-    Map<String, Object> seed = J.merge(defaults, readConfigFile());
+    Map<String, Object> seed = defaults;
     for (String s : sections) db.exec("INSERT IGNORE INTO app_config (section, value) VALUES (?, ?)", s, J.json(seed.get(s)));
     invalidate();
   }

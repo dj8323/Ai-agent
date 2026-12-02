@@ -26,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Speech providers. Text-to-speech: OpenAI, Amazon Polly, ElevenLabs, Cartesia. Speech-to-text: OpenAI, ElevenLabs
- * Scribe, Amazon Transcribe (streaming). Keys: OPENAI_API_KEY in .env, the others in keys.env (aws.*, elevenlabs.*,
+ * Scribe, Amazon Transcribe (streaming). Keys: OPENAI_API_KEY in application.properties, the others in application.properties (aws.*, elevenlabs.*,
  * cartesia.*). A provider without its key is shown as "not set up" and is never called.
  * Which languages each provider handles is listed in LANGS (base language codes, approximate; check provider docs).
  */
@@ -415,7 +415,7 @@ public class SpeechService {
   /** A short message for the user. */
   public static String friendly(SpeechException e) {
     String who = LABEL.getOrDefault(e.provider, e.provider);
-    if (e.status == 401 || e.status == 403) return who + " refused the key (check keys.env and the key's permissions): " + e.getMessage();
+    if (e.status == 401 || e.status == 403) return who + " refused the key (check application.properties and the key's permissions): " + e.getMessage();
     if (e.status == 429) return who + " says too many requests or no credit left.";
     if (e.status == 0) return who + " couldn't be reached: " + e.getMessage();
     return who + " error " + e.status + ": " + e.getMessage();

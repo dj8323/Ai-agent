@@ -43,7 +43,7 @@ public class ApiFilter extends OncePerRequestFilter {
   private final AgentService agents;
   private final LogService logs;
 
-  /** Extra addresses of voice_ai_web servers whose X-Forwarded-For is trusted (TRUSTED_PROXIES in .env, comma list). */
+  /** Extra addresses of voice_ai_web servers whose X-Forwarded-For is trusted (TRUSTED_PROXIES in application.properties, comma list). */
   private static volatile java.util.Set<String> trustedProxies = java.util.Set.of();
 
   public ApiFilter(AuthService auth, AgentService agents, LogService logs,
@@ -94,6 +94,9 @@ public class ApiFilter extends OncePerRequestFilter {
     req.setAttribute("ctx", ctx);
     res.setHeader("X-Request-Id", ctx.requestId);
     MDC.put("reqId", ctx.requestId);
+    boolean quiet = "GET".equals(method) && ("/api/super/logs".equals(path) // live log viewer polls (and the web app's sign-in check
+        || "/api/me".equals(path) && "quiet=logs".equals(req.getQueryString())); // for its own log viewer): keep them out of the logs
+    if (quiet) MDC.put("quiet", "1");
     if (log.isDebugEnabled()) {
       String q = req.getQueryString();
       log.debug("→ {} {}{} from {} ({})", method, path, q == null ? "" : "?" + q.replaceAll("(?i)(password|token)=[^&]*", "$1=***"), ctx.ip,
@@ -169,7 +172,7 @@ public class ApiFilter extends OncePerRequestFilter {
       else if (status >= 400) log.warn("← {} {} {} in {} ms", method, path, status, ms);
       else if (ms > SLOW_MS && !streaming) log.warn("← {} {} {} in {} ms (slow)", method, path, status, ms);
       else log.info("← {} {} {} in {} ms", method, path, status, ms);
-      logs.request(ctx, method, path, status, ms);
+      if (!quiet || status >= 400) logs.request(ctx, method, path, status, ms);
       MDC.clear();
     }
   }

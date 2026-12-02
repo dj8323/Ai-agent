@@ -236,7 +236,7 @@ public class AdminController {
     return J.map("ok", true);
   }
 
-  // ---------- log levels (live, until the next restart; the start level comes from LOG_LEVEL / SQL_LOG in .env) ----------
+  // ---------- log levels (live, until the next restart; the start level comes from LOG_LEVEL / SQL_LOG in application.properties) ----------
   private static final List<String> LOGGERS = List.of("com.telemune", "SQL");
 
   @GetMapping("/log-level")

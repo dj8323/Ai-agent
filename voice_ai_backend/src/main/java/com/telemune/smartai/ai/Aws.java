@@ -14,7 +14,7 @@ import java.util.TreeMap;
 
 /**
  * AWS Signature Version 4, just enough for Polly (REST) and Transcribe streaming (pre-signed WebSocket URL).
- * No AWS SDK: keys come from keys.env (aws.access-key, aws.secret-key, aws.region).
+ * No AWS SDK: keys come from application.properties (aws.access-key, aws.secret-key, aws.region).
  */
 public final class Aws {
   private Aws() {}

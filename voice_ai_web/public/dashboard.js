@@ -40,7 +40,7 @@
     D.loading = true;
     try {
       const q = new URLSearchParams({ days: D.days, agent: D.agent, tz: -new Date().getTimezoneOffset() });
-      const r = await fetch(`/api/dashboard?${q}`);
+      const r = await fetch(`api/dashboard?${q}`);
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || "Couldn't load the dashboard.");
       D.data = data;

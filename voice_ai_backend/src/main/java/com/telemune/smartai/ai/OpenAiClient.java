@@ -19,7 +19,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
-/** Plain HTTPS calls to the OpenAI API (the key comes from OPENAI_API_KEY in .env). */
+/** Plain HTTPS calls to the OpenAI API (the key comes from OPENAI_API_KEY in application.properties). */
 @Component
 public class OpenAiClient {
   private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(OpenAiClient.class);

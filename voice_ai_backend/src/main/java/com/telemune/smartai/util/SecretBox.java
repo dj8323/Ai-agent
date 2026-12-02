@@ -12,14 +12,13 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.security.SecureRandom;
 import java.util.Base64;
 
 /**
  * Encrypts small secrets kept in MySQL (calendar tokens, CalDAV app passwords) with AES-256-GCM.
- * Key: CALENDAR_TOKEN_KEY in .env (base64, 32 bytes). If it is missing on start, a new one is written to .env once
- * (secrets live only in .env). Losing the key means connected calendars must be connected again; nothing else breaks.
+ * Key: CALENDAR_TOKEN_KEY in application.properties (base64, 32 bytes). If it is missing on start, a new one is written
+ * there once (category "Accounts & security"). Losing the key means connected calendars must be connected again; nothing else breaks.
  * Stored form: "v1:" + base64(12-byte IV + ciphertext + tag).
  */
 @Component
@@ -35,14 +34,11 @@ public class SecretBox {
       RNG.nextBytes(fresh);
       k = Base64.getEncoder().encodeToString(fresh);
       try {
-        Path envFile = Path.of(home).toAbsolutePath().normalize().resolve(".env");
-        String add = (Files.exists(envFile) && !Files.readString(envFile).endsWith("\n") ? "\n" : "")
-            + "\n# Encrypts connected calendar tokens and CalDAV app passwords in MySQL. Made automatically; keep it, or connected calendars must be connected again.\n"
-            + "CALENDAR_TOKEN_KEY=" + k + "\n";
-        Files.writeString(envFile, add, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-        log.info("Created CALENDAR_TOKEN_KEY in .env (calendar tokens are encrypted with it)");
+        Path file = Path.of(home).toAbsolutePath().normalize().resolve(ConfigFile.NAME);
+        ConfigFile.update(file, java.util.Map.of("CALENDAR_TOKEN_KEY", k), null, null);
+        log.info("Created CALENDAR_TOKEN_KEY in application.properties (calendar tokens are encrypted with it)");
       } catch (Exception e) {
-        log.warn("CALENDAR_TOKEN_KEY is missing and couldn't be written to .env ({}); connected calendars won't survive a restart", e.getMessage());
+        log.warn("CALENDAR_TOKEN_KEY is missing and couldn't be written to application.properties ({}); connected calendars won't survive a restart", e.getMessage());
       }
     }
     byte[] raw;

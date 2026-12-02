@@ -3,3 +3,6 @@
 certs/
 logs/
 node_modules/
+*.migrated-*
+/application.properties
+config-backups/

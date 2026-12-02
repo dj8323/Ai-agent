@@ -1,0 +1,38 @@
+# TelemuneSmartAi web app settings (voice_ai_web). No secrets here. Made on the first start from this example.
+# The SuperAdmin can change this file in the app (SuperAdmin → Server) and restart the web app from there.
+# Environment variables (PORT, HTTPS_PORT, BACKEND_URL, BASE_PATH, HTTPS, LOG_DIR, OAUTH_BRIDGE, OAUTH_BRIDGE_PORT) still win.
+
+# ===== [Server] =====
+# Where the pages are served.
+# Page port for this machine (http://localhost:<port>).
+web.port=8323
+# Only when the public address has a folder and the proxy in front does NOT strip it, e.g. /smart-ai.
+# Leave empty when the proxy strips it (pages use relative addresses, so they work under any folder).
+web.base-path=
+
+# ===== [Backend] =====
+# Where voice_ai_backend runs. Every /api/* request is forwarded there.
+backend.url=http://127.0.0.1:8324
+
+# ===== [HTTPS] =====
+# on = also serve https on web.https-port for other computers (the microphone needs https off localhost); off = http only.
+web.https=on
+web.https-port=8443
+# Made by scripts/make-cert.sh (run.sh runs it). Use your own trusted certificate in production.
+web.https-cert=certs/server.crt
+web.https-key=certs/server.key
+
+# ===== [Logging] =====
+# logs/web.log (every request) and logs/error.log (problems).
+web.log-dir=logs
+
+# ===== [Calendar sign-in bridge] =====
+# Only for local testing with a localhost return address registered for another app.
+# Passes a calendar sign-in that comes back to another app's registered localhost address on to this app.
+# false when that port is busy or on a live server (see docs/TelemuneSmartAi-Calendar-Setup.md).
+calendar.bridge.enabled=true
+calendar.bridge.port=8080
+# Path of the registered Google return address on that port (empty = not bridged).
+calendar.bridge.google=/voiceAi/voiceApi/calendar/oauth2/callback
+# Path of the registered Microsoft return address on that port (empty = not bridged).
+calendar.bridge.microsoft=/voiceAi/voiceApi/calendar/oauth2/callback/outlook

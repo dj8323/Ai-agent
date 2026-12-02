@@ -15,6 +15,8 @@
   Nothing is printed to the console (run.sh sends anything the JVM prints itself to error.log).
 -->
 <configuration>
+  <!-- the SuperAdmin live log viewer's own polls write only WARN/ERROR (web/QuietFilter) -->
+  <turboFilter class="com.telemune.smartai.web.QuietFilter"/>
   <springProperty scope="context" name="LOG_DIR" source="LOG_DIR" defaultValue="logs"/>
   <springProperty scope="context" name="LOG_LEVEL" source="LOG_LEVEL" defaultValue="DEBUG"/>
   <springProperty scope="context" name="SQL_LOG" source="SQL_LOG" defaultValue="DEBUG"/>

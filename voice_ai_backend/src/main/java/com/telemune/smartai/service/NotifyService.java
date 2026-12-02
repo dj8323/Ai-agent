@@ -27,7 +27,7 @@ import java.util.concurrent.Executors;
  * Messages that leave the app: call summaries after a call (WhatsApp, email; Flash SMS later) and emergency alerts
  * (WhatsApp, email). Everything runs in the background so a slow gateway never holds up the call.
  *
- * Email: Spring Mail (spring.mail.* in keys.env). WhatsApp: the Telemune WhatsApp gateway (whatsapp.* in keys.env):
+ * Email: Spring Mail (spring.mail.* in application.properties). WhatsApp: the Telemune WhatsApp gateway (whatsapp.* in application.properties):
  *   POST {base-url}{template-send-path}  {"to": "+<number>", "template": <name>, "reply": <text>, "params": [<v1>, <v2>, ...]}
  * The query parameter names and the values each template takes are settings (whatsapp.param.*, whatsapp.*-params),
  * so they can match the gateway without code changes. Values: agent, owner, recipient, caller, date, duration, summary,
@@ -210,7 +210,7 @@ public class NotifyService {
    * whatsapp.text-mode = text: free text, POST {base}{send-path} {"to": "91…", "message": text}.
    */
   public Map<String, Object> sendText(String to, String message, Map<String, Object> agent) {
-    if (!whatsappReady()) return J.map("ok", false, "error", "WhatsApp is not set up on the server (whatsapp.* in keys.env).");
+    if (!whatsappReady()) return J.map("ok", false, "error", "WhatsApp is not set up on the server (whatsapp.* in application.properties).");
     String number = to.replaceAll("[^\\d]", "");
     if (number.length() < 10 || number.length() > 15) return J.map("ok", false, "error", "Enter the number with its country code, e.g. 91 98765 43210.");
     String text = message == null ? "" : message.trim();

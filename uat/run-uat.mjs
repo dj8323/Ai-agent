@@ -10,7 +10,7 @@
 //   UAT_SUPER_USER=… UAT_SUPER_PASS=… node uat/run-uat.mjs   # also the SuperAdmin cases
 //   UAT_BACKEND=http://host:8324 UAT_WEB=http://host:8323 node uat/run-uat.mjs
 //
-// Needs: Node 22+, the `mysql` command-line client, and voice_ai_backend/.env (MySQL settings, read locally, never printed).
+// Needs: Node 22+, the `mysql` command-line client, and voice_ai_backend/application.properties (MySQL settings, read locally, never printed).
 // Run it from the server that runs the backend. It never changes other people's data; the one shared setting it touches
 // (the site theme) is put back at once.
 import { execFileSync } from "node:child_process";
@@ -36,7 +36,7 @@ function readEnv(file) {
   }
   return out;
 }
-const ENV = readEnv(join(ROOT, "voice_ai_backend/.env"));
+const ENV = { ...readEnv(join(ROOT, "voice_ai_backend/.env")), ...readEnv(join(ROOT, "voice_ai_backend/application.properties")) };
 function sql(q) {
   const args = ["-h", ENV.MYSQL_HOST || "127.0.0.1", "-P", ENV.MYSQL_PORT || "3306", "-u", ENV.MYSQL_USER || "root", "-N", "-B", ENV.MYSQL_DATABASE || "ai-agent", "-e", q];
   return execFileSync("mysql", args, { env: { ...process.env, MYSQL_PWD: ENV.MYSQL_PASSWORD || "" }, encoding: "utf8" }).trim();
@@ -108,7 +108,7 @@ async function main() {
   console.log(`TelemuneSmartAi UAT · run ${RUN} · backend ${BACKEND} · web ${WEB}`);
   const health = await fetch(BACKEND + "/api/health").then((r) => r.ok).catch(() => false);
   if (!health) { console.error("✗ The backend isn't answering at " + BACKEND + "/api/health. Start it first."); process.exit(2); }
-  try { sql("SELECT 1"); } catch (e) { console.error("✗ Can't reach MySQL with the `mysql` client and voice_ai_backend/.env: " + e.message.split("\n")[0]); process.exit(2); }
+  try { sql("SELECT 1"); } catch (e) { console.error("✗ Can't reach MySQL with the `mysql` client and voice_ai_backend/application.properties: " + e.message.split("\n")[0]); process.exit(2); }
   const themeBefore = sql("SELECT value FROM app_config WHERE section = 'branding'");
 
   // =====================================================================
@@ -414,7 +414,8 @@ async function main() {
     const s = new Session(); const l = await s.post("/api/login", { username: process.env.UAT_SUPER_USER, password: process.env.UAT_SUPER_PASS });
     eq(l.status, 200, "sign-in"); S.super = s;
     const r = await s.get("/api/super/server-config"); eq(r.status, 200, "status");
-    const secrets = r.json.files.flatMap((f) => f.entries).filter((e) => e.secret);
+    ok(r.json.sections?.length, "no categories");
+    const secrets = r.json.sections.flatMap((x) => x.entries).filter((e) => e.secret);
     ok(secrets.length && secrets.every((e) => !("value" in e)), "a secret value was sent");
     return `${secrets.length} secrets masked`;
   });
@@ -423,10 +424,56 @@ async function main() {
     const r = await S.super.get("/api/admin/overview"); ok(r.json.users.some((u) => u.id === D.adminId), "tester admin missing");
   });
 
+  await test("SUP-03", "Live logs: backend and web app, read from an offset", async () => {
+    if (!S.super) skip("no SuperAdmin sign-in given");
+    const a = await S.super.get("/api/super/logs?file=backend.log"); eq(a.status, 200, "backend log"); ok(a.json.size > 0, "empty backend log");
+    const b = await S.super.get(`/api/super/logs?file=backend.log&from=${a.json.size}`); eq(b.status, 200, "follow"); ok(b.json.from === a.json.size, "offset not kept");
+    eq((await S.super.get("/api/super/logs?file=../.env")).status, 400, "other files refused");
+    const s = new Session(); s.cookie = S.super.cookie;
+    const w = await s.get(WEB + "/web-admin/logs?file=web"); eq(w.status, 200, "web log"); ok(w.json.size > 0, "empty web log");
+  });
+  await test("SUP-04", "Web app settings by category; only the SuperAdmin", async () => {
+    if (!S.super) skip("no SuperAdmin sign-in given");
+    const s = new Session(); s.cookie = S.super.cookie;
+    const r = await s.get(WEB + "/web-admin/config"); eq(r.status, 200, "status"); ok(r.json.sections.some((x) => x.entries.some((e) => e.key === "backend.url")), "backend.url missing");
+    for (const who of ["admin", "user"]) { const o = new Session(); o.cookie = S[who].cookie; eq((await o.get(WEB + "/web-admin/config")).status, 404, who); }
+    eq((await new Session().get(WEB + "/web-admin/config")).status, 404, "signed out");
+  });
+  await test("SUP-05", "Database: tables, a page of rows, and SQL", async () => {
+    if (!S.super) skip("no SuperAdmin sign-in given");
+    const t = await S.super.get("/api/super/db/tables"); eq(t.status, 200, "tables"); ok(t.json.tables.some((x) => x.name === "users"), "users missing");
+    const p = await S.super.get("/api/super/db/table/roles?size=5"); eq(p.status, 200, "browse"); eq(p.json.primaryKey[0], "id", "primary key");
+    const q = await S.super.post("/api/super/db/sql", { sql: "SELECT COUNT(*) n FROM roles" }); eq(q.status, 200, "select"); eq(q.json.rows[0][0], 3, "roles");
+    eq((await S.super.post("/api/super/db/sql", { sql: "DELETE FROM messages" })).status, 409, "no-WHERE delete not asked again");
+    eq((await S.super.post("/api/super/db/sql", { sql: "SELECT 1; SELECT 2" })).status, 400, "two statements");
+    eq((await S.admin.post("/api/super/db/sql", { sql: "SELECT 1" })).status, 404, "admin reached the database");
+  });
+  await test("SUP-06", "A password typed into the database works once and is stored hashed", async () => {
+    if (!S.super) skip("no SuperAdmin sign-in given");
+    const typed = "Typed-" + RUN + "-7!";
+    const r = await S.super.put("/api/super/db/table/users/row", { key: { id: D.adminId }, changes: { password_hash: typed } }); eq(r.status, 200, "row edit");
+    ok(sql(`SELECT password_hash FROM users WHERE id = ${lit(D.adminId)}`).startsWith("scrypt$"), "row edit stored it as text");
+    sql(`UPDATE users SET password_hash = ${lit(typed)} WHERE id = ${lit(D.adminId)}`); // by hand, like a DBA would
+    eq((await new Session().post("/api/login", { username: D.adminName, password: typed })).status, 200, "sign-in with the typed password");
+    ok(sql(`SELECT password_hash FROM users WHERE id = ${lit(D.adminId)}`).startsWith("scrypt$"), "not re-hashed after sign-in");
+    sql(`UPDATE users SET password_hash = ${lit(typed)} WHERE id = ${lit(D.adminId)}`);
+    const s = new Session(); eq((await s.post("/api/login", { username: D.adminName, password: typed })).status, 200, "again");
+    eq((await s.post("/api/me/password", { current: typed, next: PASS })).status, 200, "back to the tester password");
+  });
+
   // =====================================================================
   section("9. Web app (pages, files, proxy)");
   await test("WEB-01", "Signed out, the main page goes to the login page", async () => {
     const r = await new Session().get(WEB + "/"); ok([301, 302, 303, 307].includes(r.status) && /login/.test(r.headers.get("location") || ""), `got ${r.status} ${r.headers.get("location")}`);
+  });
+  await test("WEB-06", "Redirects and sign-in answers are relative (works under a folder like /smart-ai/)", async () => {
+    const r = await new Session().get(WEB + "/"); eq(r.headers.get("location"), "login.html", "signed-out redirect");
+    const l = await new Session().post("/api/login", { username: D.userName, password: PASS });
+    ok(l.json && !String(l.json.next).startsWith("/"), "next is " + l.json?.next);
+    for (const f of ["/app.js", "/admin.js", "/login.html", "/dashboard.js", "/themes.js"]) {
+      const t = (await new Session().get(WEB + f)).raw.toString();
+      ok(!/["'`(]\/(api|login\.html|admin\.html)\b/.test(t), f + " has an absolute address");
+    }
   });
   await test("WEB-02", "Login page and the shared scripts load", async () => {
     for (const p of ["/login.html", "/themes.js", "/motion.js", "/motion.css", "/dashboard.js", "/app.js", "/admin.js"]) eq((await new Session().get(WEB + p)).status, 200, p);

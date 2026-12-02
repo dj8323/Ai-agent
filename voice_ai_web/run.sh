@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # voice_ai_web: the TelemuneSmartAi web app (Node 22+, no dependencies, no build step).
-# Serves the pages in public/ and forwards /api/* to voice_ai_backend (backendUrl in config.json / BACKEND_URL).
+# Serves the pages in public/ and forwards /api/* to voice_ai_backend (backend.url in application.properties / BACKEND_URL).
 #
 #   ./run.sh              start in the foreground (Ctrl+C stops it)
 #   NO_OPEN=1 ./run.sh    same, without opening the browser
 #
-# Settings: config.json (port, httpsPort, backendUrl), optional .env (copy .env.example) overrides them.
+# Settings: application.properties (one file, grouped by category; made on the first start, an old config.json + .env
+# are moved into it). Environment variables (PORT, HTTPS_PORT, BACKEND_URL, …) still win.
 # HTTPS for other computers: certs/ (made here by scripts/make-cert.sh). Logs: logs/web.log, logs/error.log.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -19,13 +20,12 @@ fail() { printf '\033[1;31m✖ [web] %s\033[0m\n' "$*"; exit 1; }
 command -v node >/dev/null 2>&1 || fail "Node.js is not installed. Get it from https://nodejs.org (version 22 or newer)."
 [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 22 ] || fail "Node.js $(node -v) is too old. Please install version 22 or newer."
 
-# 2. Settings: .env (if any) over config.json
-envval() { [ -f .env ] && sed -n "s/^$1=//p" .env | tail -1 || true; }
-PORT="${PORT:-$(envval PORT)}";                 PORT="${PORT:-$(node -p 'try { require("./config.json").port || 8323 } catch { 8323 }')}"
-HTTPS_PORT="${HTTPS_PORT:-$(envval HTTPS_PORT)}"; HTTPS_PORT="${HTTPS_PORT:-$(node -p 'try { require("./config.json").httpsPort || 8443 } catch { 8443 }')}"
-BACKEND_URL="${BACKEND_URL:-$(envval BACKEND_URL)}"; BACKEND_URL="${BACKEND_URL:-$(node -p 'try { require("./config.json").backendUrl || "http://127.0.0.1:8324" } catch { "http://127.0.0.1:8324" }')}"
-HTTPS="${HTTPS:-$(envval HTTPS)}"
-export PORT HTTPS_PORT BACKEND_URL
+# 2. Settings: application.properties (environment variables win; config.js knows the defaults)
+node config.js migrate
+PORT="$(node config.js get web.port)"
+HTTPS_PORT="$(node config.js get web.https-port)"
+BACKEND_URL="$(node config.js get backend.url)"
+HTTPS="$(node config.js get web.https)"
 
 # 3. Ports: restart an older copy of this web app, refuse to touch anything else
 for port in "$PORT" "$HTTPS_PORT"; do
@@ -37,7 +37,7 @@ for port in "$PORT" "$HTTPS_PORT"; do
       kill "$pid" 2>/dev/null || true
       for _ in $(seq 1 40); do kill -0 "$pid" 2>/dev/null || break; sleep 0.25; done
     else
-      fail "Port $port is used by another program: ${cmd:-unknown}. Stop it or change the port in config.json."
+      fail "Port $port is used by another program: ${cmd:-unknown}. Stop it or change web.port / web.https-port in application.properties."
     fi
   done
 done

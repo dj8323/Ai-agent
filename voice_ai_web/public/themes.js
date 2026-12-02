@@ -64,7 +64,7 @@
   try { cached = JSON.parse(localStorage.getItem(KEY) || "null"); } catch {}
   apply(cached);
   // the admin's choice from the server (public, so the login page gets it too)
-  fetch("/api/auth-options", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((o) => { if (o && o.theme) apply(o.theme); }).catch(() => {});
+  fetch("api/auth-options", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((o) => { if (o && o.theme) apply(o.theme); }).catch(() => {});
 
   window.TSA_THEME = { list: THEMES, motions: MOTIONS, enters: ENTERS, apply, current: () => current };
 })();

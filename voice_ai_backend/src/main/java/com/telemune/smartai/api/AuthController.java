@@ -53,7 +53,7 @@ public class AuthController {
       AuthService.Session s = auth.login(b.get("username"), b.get("password"), J.bool(b.get("remember")), ctx.ip, req.getHeader("User-Agent"));
       logs.activity(ctx, "auth.login", username, J.map("remember", J.bool(b.get("remember"))), (String) s.user().get("id"), username);
       return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, AuthService.sessionCookie(s.token(), s.maxAge()))
-          .body(J.map("ok", true, "user", s.user(), "next", AuthService.isStaff(s.user().get("role")) ? "/admin.html" : "/"));
+          .body(J.map("ok", true, "user", s.user(), "next", AuthService.isStaff(s.user().get("role")) ? "admin.html" : "./")); // relative: works at / and under a folder
     } catch (ApiException e) {
       logs.activity(ctx, "auth.login_failed", username, J.map("reason", e.getMessage()), null, username);
       throw e;
@@ -72,7 +72,7 @@ public class AuthController {
     logs.activity(ctx, "auth.signup", (String) user.get("username"), J.map("name", user.get("name"), "email", J.blank(user.get("email")) ? null : user.get("email")),
         (String) user.get("id"), (String) user.get("username"));
     return ResponseEntity.status(201).header(HttpHeaders.SET_COOKIE, AuthService.sessionCookie(s.token(), s.maxAge()))
-        .body(J.map("ok", true, "user", s.user(), "next", "/"));
+        .body(J.map("ok", true, "user", s.user(), "next", "./"));
   }
 
   @PostMapping("/api/logout")

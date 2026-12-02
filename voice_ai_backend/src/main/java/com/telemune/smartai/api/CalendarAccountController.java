@@ -65,11 +65,11 @@ public class CalendarAccountController {
       if (error != null) throw ApiException.bad("access_denied".equals(error) ? "You cancelled the sign-in." : "The sign-in failed (" + J.str(error, 60) + ").");
       Map<String, Object> r = sync.finishOAuth(provider, code, state, ctx.userId());
       logs.activity(ctx, "calendar.connect", provider, J.map("agentId", r.get("agentId")));
-      to = "/?cal=connected&provider=" + enc(provider) + "&agent=" + enc(J.str(r.get("agentId")));
+      to = "?cal=connected&provider=" + enc(provider) + "&agent=" + enc(J.str(r.get("agentId")));
     } catch (ApiException e) {
-      to = "/?cal=error&msg=" + enc(e.getMessage());
+      to = "?cal=error&msg=" + enc(e.getMessage());
     }
-    return ResponseEntity.status(302).header("Location", base + to + "#agents/calendar").header("Cache-Control", "no-store").build();
+    return ResponseEntity.status(302).header("Location", (base.isEmpty() ? "../../../" : base + "/") + to + "#agents/calendar").header("Cache-Control", "no-store").build();
   }
 
   /** Body {label: yahoo|icloud|zoho|other, url?, username, password (an app password)}. */

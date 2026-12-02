@@ -6,8 +6,8 @@ const state = { me: null, users: [], viewing: null, callPage: 1, logPage: 1, log
 const _fetch = window.fetch.bind(window);
 window.fetch = async (...args) => {
   const res = await _fetch(...args);
-  if (res.status === 401) location.href = "/login.html";
-  if (res.status === 403 && String(args[0]).startsWith("/api/admin/overview")) location.href = "/"; // not an admin any more
+  if (res.status === 401) location.href = "login.html";
+  if (res.status === 403 && String(args[0]).startsWith("api/admin/overview")) location.href = "./"; // not an admin any more
   return res;
 };
 async function api(url, opts = {}) {
@@ -56,19 +56,19 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.q
 // ---------- me / menu ----------
 $("userBtn").onclick = (e) => { e.stopPropagation(); $("userDrop").hidden = !$("userDrop").hidden; $("userBtn").setAttribute("aria-expanded", String(!$("userDrop").hidden)); };
 document.addEventListener("click", () => { $("userDrop").hidden = true; });
-$("mOut").onclick = async () => { await fetch("/api/logout", { method: "POST" }); location.href = "/login.html"; };
+$("mOut").onclick = async () => { await fetch("api/logout", { method: "POST" }); location.href = "login.html"; };
 $("mPw").onclick = () => { $("pwForm").reset(); $("pwErr").textContent = ""; openD("pwDialog"); setTimeout(() => $("pwCur").focus(), 30); };
 $("pwForm").onsubmit = async (e) => {
   e.preventDefault();
   if ($("pwNew").value !== $("pwNew2").value) return ($("pwErr").textContent = "The new passwords don't match.");
   try {
-    await api("/api/me/password", { method: "POST", body: JSON.stringify({ current: $("pwCur").value, next: $("pwNew").value }) });
+    await api("api/me/password", { method: "POST", body: JSON.stringify({ current: $("pwCur").value, next: $("pwNew").value }) });
     closeD("pwDialog"); $("pwBanner")?.remove(); toast("✓ Password changed");
   } catch (err) { $("pwErr").textContent = err.message; }
 };
 
 async function loadMe() {
-  const { user, access } = await api("/api/me");
+  const { user, access } = await api("api/me");
   state.me = user; state.access = access;
   document.body.classList.toggle("is-super", user.role === 0);
   $("restartBtn").hidden = user.role !== 0;
@@ -113,7 +113,7 @@ const creator = (u) => {
 };
 
 async function loadOverview() {
-  const { totals: t, users, api: apiNow, sections, features } = await api("/api/admin/overview");
+  const { totals: t, users, api: apiNow, sections, features } = await api("api/admin/overview");
   state.users = users; state.totals = t; state.sections = sections || []; state.features = features || [];
   const kpi = (key, k, v, sub) => `<button type="button" class="kpi" data-kpi="${key}"><span class="more">details ›</span><div class="k">${k}</div><div class="v">${v}</div><div class="s">${sub}</div></button>`;
   const group = (title, tiles) => `<section class="kgroup"><h3>${title}</h3><div class="kpis">${tiles.join("")}</div></section>`;
@@ -247,17 +247,17 @@ async function userAction(u, act) {
     if (act === "role") {
       const to = u.role === 1 ? 2 : 1;
       if (!confirm(`${to === 1 ? "Give" : "Remove"} admin access ${to === 1 ? "to" : "from"} ${u.name}?`)) return;
-      await api(`/api/admin/users/${u.id}`, { method: "PATCH", body: JSON.stringify({ role: to }) });
+      await api(`api/admin/users/${u.id}`, { method: "PATCH", body: JSON.stringify({ role: to }) });
       toast(`✓ ${u.name} is now ${to === 1 ? "an admin" : "a user"}`);
     }
     if (act === "toggle") {
       if (!u.disabled && !confirm(`Disable ${u.name}? They'll be signed out and can't sign in until enabled again.`)) return;
-      await api(`/api/admin/users/${u.id}`, { method: "PATCH", body: JSON.stringify({ disabled: !u.disabled }) });
+      await api(`api/admin/users/${u.id}`, { method: "PATCH", body: JSON.stringify({ disabled: !u.disabled }) });
       toast(u.disabled ? `✓ ${u.name} enabled` : `✓ ${u.name} disabled`);
     }
     if (act === "delete") {
       if (!confirm(`Delete ${u.name} (@${u.username})?\n\nThey lose access straight away. Their agent, playbooks, calls and recordings are moved to data/deleted-users/ (not erased).`)) return;
-      await api(`/api/admin/users/${u.id}`, { method: "DELETE" });
+      await api(`api/admin/users/${u.id}`, { method: "DELETE" });
       toast(`✓ ${u.name} deleted`);
     }
     loadOverview();
@@ -357,7 +357,7 @@ $("editForm").onsubmit = async (e) => {
   if (!Object.keys(ch).length) return closeD("editDialog");
   if (ch.disabled && !confirm(`Disable ${u.name}? They'll be signed out and can't sign in until enabled again.`)) return;
   try {
-    await api(`/api/admin/users/${u.id}`, { method: "PATCH", body: JSON.stringify(ch) });
+    await api(`api/admin/users/${u.id}`, { method: "PATCH", body: JSON.stringify(ch) });
     closeD("editDialog");
     toast(`✓ ${ch.name || u.name} saved`);
     loadOverview(); loadLog();
@@ -383,7 +383,7 @@ $("aUser").addEventListener("input", () => ($("aUser").dataset.touched = "1"));
 $("addForm").onsubmit = async (e) => {
   e.preventDefault();
   try {
-    const u = await api("/api/admin/users", { method: "POST", body: JSON.stringify({ name: $("aName").value, username: $("aUser").value, email: $("aEmail").value.trim(), password: $("aPass").value, role: Number($("aRole").value) }) });
+    const u = await api("api/admin/users", { method: "POST", body: JSON.stringify({ name: $("aName").value, username: $("aUser").value, email: $("aEmail").value.trim(), password: $("aPass").value, role: Number($("aRole").value) }) });
     closeD("addDialog");
     await navigator.clipboard?.writeText(`Username: ${u.username}\nPassword: ${$("aPass").value}`).catch(() => {});
     toast(`✓ ${u.name} added. Sign-in details copied; share them privately.`);
@@ -395,7 +395,7 @@ $("resetForm").onsubmit = async (e) => {
   e.preventDefault();
   const u = state.resetting;
   try {
-    await api(`/api/admin/users/${u.id}`, { method: "PATCH", body: JSON.stringify({ password: $("rPass").value }) });
+    await api(`api/admin/users/${u.id}`, { method: "PATCH", body: JSON.stringify({ password: $("rPass").value }) });
     closeD("resetDialog");
     await navigator.clipboard?.writeText($("rPass").value).catch(() => {});
     toast(`✓ Password reset for ${u.name}. New password copied.`);
@@ -404,7 +404,7 @@ $("resetForm").onsubmit = async (e) => {
 
 // ---------- one user's agent, playbooks and calls ----------
 async function openUser(id) {
-  const u = await api(`/api/admin/users/${id}`);
+  const u = await api(`api/admin/users/${id}`);
   state.viewing = u; state.callPage = 1;
   $("udTitle").textContent = `${u.name} · @${u.username}`;
   const agentBox = (a) => `<div class="agent-box">
@@ -441,7 +441,7 @@ async function openUser(id) {
 
 async function loadUserCalls() {
   const u = state.viewing;
-  const data = await api(`/api/calls?as=${u.id}&page=${state.callPage}`);
+  const data = await api(`api/calls?as=${u.id}&page=${state.callPage}`);
   const box = $("udCalls");
   box.innerHTML = data.items.length ? "" : '<div class="empty">No calls yet.</div>';
   for (const c of data.items) {
@@ -466,7 +466,7 @@ async function loadUserCalls() {
 
 async function openCall(callId) {
   const u = state.viewing;
-  const c = await api(`/api/calls/${callId}?as=${u.id}`);
+  const c = await api(`api/calls/${callId}?as=${u.id}`);
   const st = c.stats || {};
   $("cdTitle").textContent = `${c.playbook?.icon || "💬"} ${c.playbook?.name || "Default agent"} · ${u.name} · ${fmtDate(c.startedAt)}`;
   const lines = (c.transcript || []).map((t) => {
@@ -478,11 +478,11 @@ async function openCall(callId) {
   $("cdBody").innerHTML = `
     <p class="sub">⏱ ${esc(c.duration)} · ${st.turns ?? 0} turns · avg reply ${esc(st.avgResponse || "—")} · 🌐 ${esc(st.languages || c.language || "—")} · 💬 ${esc(st.moodPath || "—")} · 🔢 ${fmtNum(st.tokens?.total || 0)} tokens · 📴 ${esc(c.endedBy)}</p>
     <pre class="summary">${esc(c.summary || "No summary was written for this call.")}</pre>
-    ${c.recording ? `<h4 style="margin:14px 0 6px">🎙 Recording</h4><audio controls preload="none" style="width:100%" src="/api/calls/${c.id}/recording?as=${u.id}"></audio>` : ""}
+    ${c.recording ? `<h4 style="margin:14px 0 6px">🎙 Recording</h4><audio controls preload="none" style="width:100%" src="api/calls/${c.id}/recording?as=${u.id}"></audio>` : ""}
     <h4 style="margin:14px 0 6px">Transcript</h4>${lines || '<div class="empty">No transcript.</div>'}
     <div class="form-actions" style="justify-content:flex-start">
-      <a class="btn btn-ghost" href="/api/calls/${c.id}/summary?as=${u.id}" download>⬇ Summary file</a>
-      ${c.recording ? `<a class="btn btn-ghost" href="/api/calls/${c.id}/recording?as=${u.id}" download="call-${c.id}">⬇ Recording</a>` : ""}
+      <a class="btn btn-ghost" href="api/calls/${c.id}/summary?as=${u.id}" download>⬇ Summary file</a>
+      ${c.recording ? `<a class="btn btn-ghost" href="api/calls/${c.id}/recording?as=${u.id}" download="call-${c.id}">⬇ Recording</a>` : ""}
     </div>`;
   openD("callDialog");
 }
@@ -509,36 +509,95 @@ function renderAdmins() {
   $("adminCards").querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => openUser(b.dataset.view)));
 }
 
-// ---------- 🗄 Server configuration (SuperAdmin): .env / keys.env and app_config ----------
-async function loadServer() {
-  const { files } = await api("/api/super/server-config");
-  $("serverFiles").innerHTML = "";
-  for (const f of files) {
-    const el = document.createElement("div");
-    el.className = "cfg-file";
-    el.innerHTML = `<h3>📄 ${esc(f.file)} <span class="sub">${f.exists ? `${f.entries.length} settings` : "not created yet"}</span><button class="btn btn-grad" type="button" data-save>💾 Save ${esc(f.file)}</button></h3>
-      ${f.entries.map((e) => `<div class="cfg-row"><div><code>${esc(e.key)}</code>${e.comment ? `<small>${esc(e.comment)}</small>` : ""}</div>
+// ---------- 🗄 Server (SuperAdmin): settings files + app_config, live logs, database, restarts ----------
+// Backend: api/super/* (application.properties, logs, db, restart). Web app: web-admin/* (its own file, logs, restart).
+const srv = { tab: "settings", logSrc: "backend:backend.log", logFrom: {}, logTimer: 0, paused: false, lines: [], db: { table: "", page: 1, q: "", sort: "", dir: "desc", data: null } };
+
+function showSrvTab(t) {
+  srv.tab = t;
+  document.querySelectorAll("#srvTabs [data-srv]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.srv === t)));
+  document.querySelectorAll("[data-srv-pane]").forEach((p) => (p.hidden = p.dataset.srvPane !== t));
+  clearTimeout(srv.logTimer);
+  if (t === "settings") loadServer().catch((e) => ($("backCfg").innerHTML = `<div class="empty">${esc(e.message)}</div>`));
+  if (t === "logs") startLogs();
+  if (t === "db") loadDb().catch((e) => ($("dbTables").innerHTML = `<li class="empty">${esc(e.message)}</li>`));
+}
+document.querySelectorAll("#srvTabs [data-srv]").forEach((b) => (b.onclick = () => showSrvTab(b.dataset.srv)));
+
+function srvBanner(text, show = true) {
+  $("srvBanner").hidden = !show;
+  $("srvBannerText").textContent = text;
+}
+$("srvBannerBtn").onclick = () => restartBackend();
+
+/** One settings file by category. data = {sections:[{name, note, entries:[{key, value|set, secret, comment, env}]}]}. */
+function renderCfgFile(box, data, save, label) {
+  box.innerHTML = "";
+  const removed = new Set();
+  for (const sec of data.sections) {
+    const d = document.createElement("details");
+    d.className = "tpl cfg-cat";
+    d.open = true;
+    d.innerHTML = `<summary>📁 ${esc(sec.name)} <span class="n">${sec.entries.length}</span></summary>${sec.note ? `<p class="note">${esc(sec.note)}</p>` : ""}
+      ${sec.entries.map((e) => `<div class="cfg-row" data-row="${esc(e.key)}"><div><code>${esc(e.key)}</code>${e.env ? ' <span class="env" title="An environment variable with this name is set on the server and wins over this line">⚠ set by environment</span>' : ""}${e.comment ? `<small>${esc(e.comment).replace(/\n/g, "<br>")}</small>` : ""}</div>
         <input type="${e.secret ? "password" : "text"}" data-key="${esc(e.key)}" data-orig="${e.secret ? "" : esc(e.value)}" value="${e.secret ? "" : esc(e.value)}"
-          placeholder="${e.secret ? (e.set ? "•••••••• (set) · type to replace" : "(empty) · type a value") : ""}" autocomplete="off" spellcheck="false" /></div>`).join("")}
-      <div class="cfg-add"><input type="text" data-newkey placeholder="New setting name (e.g. LOG_LEVEL)" /><input type="text" data-newval placeholder="Value" /></div>`;
-    el.querySelectorAll("input[data-key]").forEach((i) => i.addEventListener("input", () => i.classList.toggle("changed", i.value !== i.dataset.orig)));
-    el.querySelector("[data-save]").onclick = async () => {
-      const changes = {};
-      el.querySelectorAll("input[data-key]").forEach((i) => { if (i.value !== i.dataset.orig && !(i.type === "password" && i.value === "")) changes[i.dataset.key] = i.value; });
-      const nk = el.querySelector("[data-newkey]").value.trim();
-      if (nk) changes[nk] = el.querySelector("[data-newval]").value;
-      if (!Object.keys(changes).length) return toast("Nothing changed");
-      if (!confirm(`Save ${Object.keys(changes).length} change(s) to ${f.file}?\n\n${Object.keys(changes).join(", ")}\n\nThey apply after Restart.`)) return;
-      try {
-        await api("/api/super/server-config", { method: "PUT", body: JSON.stringify({ file: f.file, changes }) });
-        toast(`✓ ${f.file} saved · restart to apply`);
-        loadServer(); loadLog();
-      } catch (err) { toast("⚠ " + err.message); }
-    };
-    $("serverFiles").appendChild(el);
+          placeholder="${e.secret ? (e.set ? "•••••••• (set) · type to replace" : "(empty) · type a value") : ""}" autocomplete="off" spellcheck="false" />
+        <button type="button" class="rm" title="Remove this line" data-rm="${esc(e.key)}">🗑</button></div>`).join("")}`;
+    box.appendChild(d);
   }
+  const foot = document.createElement("div");
+  foot.innerHTML = `<div class="cfg-add"><input type="text" data-newkey placeholder="New setting name (e.g. LOG_LEVEL) · goes into its category" /><input type="text" data-newval placeholder="Value" /></div>
+    <div class="cfg-save"><span class="form-error"></span><button class="btn btn-grad" type="button" data-save>💾 Save ${esc(label)}</button></div>`;
+  box.appendChild(foot);
+  box.querySelectorAll("input[data-key]").forEach((i) => i.addEventListener("input", () => i.classList.toggle("changed", i.value !== i.dataset.orig)));
+  box.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => {
+    const k = b.dataset.rm, row = b.closest(".cfg-row");
+    if (removed.has(k)) removed.delete(k); else removed.add(k);
+    row.classList.toggle("removed", removed.has(k));
+  }));
+  foot.querySelector("[data-save]").onclick = async () => {
+    const changes = {};
+    box.querySelectorAll("input[data-key]").forEach((i) => { if (!removed.has(i.dataset.key) && i.value !== i.dataset.orig && !(i.type === "password" && i.value === "")) changes[i.dataset.key] = i.value; });
+    const nk = foot.querySelector("[data-newkey]").value.trim();
+    if (nk) changes[nk] = foot.querySelector("[data-newval]").value;
+    const remove = [...removed];
+    if (!Object.keys(changes).length && !remove.length) return toast("Nothing changed");
+    const list = [...Object.keys(changes), ...remove.map((r) => "remove " + r)];
+    if (!confirm(`Save ${list.length} change(s) to ${label}?\n\n${list.join("\n")}\n\nThey apply after a restart.`)) return;
+    try {
+      await save({ changes, remove });
+      toast(`✓ ${label} saved`);
+      return true;
+    } catch (err) { foot.querySelector(".form-error").textContent = err.message; }
+  };
+}
+document.querySelectorAll(".cfg-filter").forEach((inp) => inp.addEventListener("input", () => {
+  const q = inp.value.trim().toLowerCase();
+  $(inp.dataset.filter).querySelectorAll(".cfg-row").forEach((r) => (r.hidden = !!q && !r.textContent.toLowerCase().includes(q) && !r.dataset.row.toLowerCase().includes(q)));
+  $(inp.dataset.filter).querySelectorAll(".cfg-cat").forEach((c) => (c.hidden = !!q && ![...c.querySelectorAll(".cfg-row")].some((r) => !r.hidden)));
+}));
+
+async function loadServer() {
+  const back = await api("api/super/server-config");
+  renderCfgFile($("backCfg"), back, async (body) => {
+    await api("api/super/server-config", { method: "PUT", body: JSON.stringify(body) });
+    srvBanner("Backend settings saved. Restart the backend to use them.");
+    $("srvBannerBtn").textContent = "🔄 Restart backend now";
+    $("srvBannerBtn").onclick = () => restartBackend();
+    loadServer(); loadLog();
+  }, "backend settings");
+  try {
+    const web = await api("web-admin/config");
+    renderCfgFile($("webCfg"), web, async (body) => {
+      await api("web-admin/config", { method: "PUT", body: JSON.stringify(body) });
+      srvBanner("Web app settings saved. Restart the web app to use them.");
+      $("srvBannerBtn").textContent = "🔄 Restart web app now";
+      $("srvBannerBtn").onclick = () => restartWeb();
+      loadServer();
+    }, "web app settings");
+  } catch (e) { $("webCfg").innerHTML = `<div class="empty">The web app didn't answer: ${esc(e.message)}</div>`; }
   // app_config (database): one JSON editor per section
-  const { config, sections } = await api("/api/admin/config");
+  const { config, sections } = await api("api/admin/config");
   $("dbConfig").innerHTML = "";
   for (const sec of Object.keys(config)) {
     const d = document.createElement("details");
@@ -550,32 +609,232 @@ async function loadServer() {
       let v;
       try { v = JSON.parse(d.querySelector("textarea").value); } catch (e) { d.querySelector(".form-error").textContent = "Not valid JSON: " + e.message; return; }
       d.querySelector(".form-error").textContent = "";
-      try { await api(`/api/admin/config/${encodeURIComponent(sec)}`, { method: "PUT", body: JSON.stringify(v) }); toast(`✓ ${sec} saved`); loadLog(); loadSettings(); }
+      try { await api(`api/admin/config/${encodeURIComponent(sec)}`, { method: "PUT", body: JSON.stringify(v) }); toast(`✓ ${sec} saved`); loadLog(); loadSettings(); }
       catch (err) { d.querySelector(".form-error").textContent = err.message; }
     };
     $("dbConfig").appendChild(d);
   }
 }
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function restartBackend() {
   if (!confirm("Restart the backend now? Calls in progress are cut off. It takes about 10–20 seconds.")) return;
   try {
-    await api("/api/super/restart", { method: "POST" });
-    toast("🔄 Restarting… this page reloads when it's back");
-    await new Promise((r) => setTimeout(r, 4000));
+    await api("api/super/restart", { method: "POST" });
+    toast("🔄 Restarting the backend… this page reloads when it's back");
+    await sleep(4000);
     for (let i = 0; i < 90; i++) {
-      if (await _fetch("/api/health").then((x) => x.ok).catch(() => false)) return location.reload();
-      await new Promise((r) => setTimeout(r, 1000));
+      if (await _fetch("api/health").then((x) => x.ok).catch(() => false)) return location.reload();
+      await sleep(1000);
     }
     alert("The backend didn't come back. Check voice_ai_backend/logs/restart.log and error.log.");
   } catch (err) { alert("Couldn't restart: " + err.message); }
 }
+async function restartWeb() {
+  if (!confirm("Restart the web app now? Pages reload; calls in progress are cut off. It takes a few seconds.")) return;
+  try {
+    await api("web-admin/restart", { method: "POST" });
+    toast("🔄 Restarting the web app… this page reloads when it's back");
+    await sleep(3000);
+    for (let i = 0; i < 60; i++) {
+      if (await _fetch("web-admin/logs?file=restart&from=0", { cache: "no-store" }).then((x) => x.ok).catch(() => false)) return location.reload();
+      await sleep(1000);
+    }
+    alert("The web app didn't come back. Check voice_ai_web/logs/restart.log and error.log on the server.");
+  } catch (err) { alert("Couldn't restart: " + err.message); }
+}
 $("restartBtn").onclick = restartBackend;
 $("restartBtn2").onclick = restartBackend;
-addEventListener("hashchange", () => { if (location.hash === "#server" && isSuper()) loadServer().catch((e) => ($("serverFiles").innerHTML = `<div class="empty">${esc(e.message)}</div>`)); });
+$("restartWebBtn").onclick = restartWeb;
+
+// ---------- 📜 live logs ----------
+const LOG_SOURCES = [
+  ["backend:backend.log", "🧠 backend.log"], ["backend:error.log", "🧠 error.log"], ["backend:restart.log", "🧠 restart.log"],
+  ["web:web", "🌐 web.log"], ["web:error", "🌐 error.log"], ["web:restart", "🌐 restart.log"],
+];
+$("logPick").innerHTML = LOG_SOURCES.map(([k, l]) => `<button type="button" data-log="${k}" aria-pressed="${k === srv.logSrc}">${l}</button>`).join("");
+$("logPick").querySelectorAll("[data-log]").forEach((b) => (b.onclick = () => {
+  srv.logSrc = b.dataset.log;
+  $("logPick").querySelectorAll("[data-log]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  srv.lines = []; delete srv.logFrom[srv.logSrc];
+  startLogs();
+}));
+function logUrl(src, from) {
+  const [app, file] = src.split(":");
+  return (app === "backend" ? `api/super/logs?file=${encodeURIComponent(file)}` : `web-admin/logs?file=${encodeURIComponent(file)}`) + `&from=${from ?? -1}`;
+}
+function drawLog() {
+  const v = $("logView"), q = $("logFind").value.trim().toLowerCase(), probs = $("logProblems").checked;
+  const atBottom = v.scrollHeight - v.scrollTop - v.clientHeight < 40;
+  const shown = srv.lines.filter((l) => (!q || l.toLowerCase().includes(q)) && (!probs || /\b(WARN|ERROR|Exception|FATAL)\b/.test(l)));
+  v.innerHTML = shown.slice(-3000).map((l) => {
+    const c = /\b(ERROR|FATAL|Exception)\b/.test(l) ? "e" : /\bWARN\b/.test(l) ? "w" : /\bDEBUG\b/.test(l) ? "d" : "";
+    return c ? `<span class="${c}">${esc(l)}</span>` : esc(l);
+  }).join("\n") || '<span class="d">(nothing yet)</span>';
+  if (atBottom || !srv.followSet) { v.scrollTop = v.scrollHeight; srv.followSet = true; }
+}
+async function pollLog() {
+  clearTimeout(srv.logTimer);
+  if (srv.tab !== "logs" || location.hash !== "#server") return;
+  const src = srv.logSrc;
+  if (!srv.paused) {
+    try {
+      const d = await api(logUrl(src, srv.logFrom[src]));
+      if (src !== srv.logSrc) return;
+      if (srv.logFrom[src] !== undefined && d.from < srv.logFrom[src]) srv.lines = []; // the file was rotated
+      if (d.text) {
+        const parts = d.text.split("\n");
+        if (srv.partial) parts[0] = srv.partial + parts[0];
+        srv.partial = parts.pop();
+        srv.lines.push(...parts);
+        if (srv.lines.length > 6000) srv.lines.splice(0, srv.lines.length - 5000);
+        drawLog();
+      } else if (!srv.lines.length) drawLog();
+      srv.logFrom[src] = d.size;
+      $("logStatus").textContent = `${src.replace(":", " · ")} · ${(d.size / 1024).toFixed(0)} KB · live, every 2 s · ${new Date().toLocaleTimeString()}`;
+    } catch (e) { $("logStatus").textContent = "⚠ " + e.message; }
+  }
+  srv.logTimer = setTimeout(pollLog, 2000);
+}
+function startLogs() { srv.partial = ""; srv.followSet = false; pollLog(); }
+$("logFind").addEventListener("input", drawLog);
+$("logProblems").addEventListener("change", drawLog);
+$("logPause").onclick = () => { srv.paused = !srv.paused; $("logPause").textContent = srv.paused ? "▶ Resume" : "⏸ Pause"; };
+$("logClear").onclick = () => { srv.lines = []; drawLog(); };
+
+// ---------- 🗃 database ----------
+async function loadDb() {
+  const [info, t] = await Promise.all([api("api/super/db/info"), api("api/super/db/tables")]);
+  $("dbInfo").textContent = `${info.database} · MySQL ${info.version} · ${info.user}@${info.host}`;
+  srv.db.tables = t.tables;
+  renderTables();
+  if (srv.db.table) loadTable();
+}
+function renderTables() {
+  const q = $("dbTblFind").value.trim().toLowerCase();
+  $("dbTables").innerHTML = srv.db.tables.filter((t) => !q || t.name.includes(q)).map((t) =>
+    `<li><button type="button" data-tbl="${esc(t.name)}" aria-current="${t.name === srv.db.table}">${esc(t.name)} <small>${t.estimate ? "≈" : ""}${Number(t.rows).toLocaleString()}</small></button></li>`).join("") || '<li class="empty">No tables</li>';
+  $("dbTables").querySelectorAll("[data-tbl]").forEach((b) => (b.onclick = () => {
+    Object.assign(srv.db, { table: b.dataset.tbl, page: 1, q: "", sort: "", dir: "desc" });
+    $("dbFind").value = "";
+    renderTables(); loadTable();
+  }));
+}
+$("dbTblFind").addEventListener("input", renderTables);
+let dbFindTimer;
+$("dbFind").addEventListener("input", () => { clearTimeout(dbFindTimer); dbFindTimer = setTimeout(() => { srv.db.q = $("dbFind").value; srv.db.page = 1; loadTable(); }, 350); });
+$("dbReload").onclick = () => loadTable();
+const cellText = (v) => (v === null || v === undefined ? "NULL" : String(v));
+async function loadTable() {
+  const s = srv.db;
+  const d = await api(`api/super/db/table/${encodeURIComponent(s.table)}?page=${s.page}&size=50&q=${encodeURIComponent(s.q)}&sort=${encodeURIComponent(s.sort)}&dir=${s.dir}`);
+  s.data = d;
+  $("dbTitle").textContent = `${d.table} · ${d.total.toLocaleString()} row${d.total === 1 ? "" : "s"}`;
+  ["dbFind", "dbAdd", "dbReload"].forEach((id) => ($(id).hidden = false));
+  const canEdit = d.primaryKey.length > 0;
+  $("dbRows").innerHTML = `<thead><tr>${canEdit ? "<th></th>" : ""}${d.columns.map((c) => `<th data-sort="${esc(c.name)}" title="${esc(c.type)}${c.primary ? " · primary key" : ""}">${c.primary ? "🔑 " : ""}${esc(c.name)}${d.sort === c.name ? (d.dir === "asc" ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead>
+    <tbody>${d.rows.map((r, i) => `<tr>${canEdit ? `<td class="acts"><button type="button" data-edit="${i}" title="Edit">✏️</button><button type="button" class="danger" data-del="${i}" title="Delete">🗑</button></td>` : ""}${d.columns.map((c) => {
+      const v = r[c.name];
+      return `<td class="${v === null ? "null" : ""}" title="${esc(cellText(v)).slice(0, 500)}">${esc(cellText(v)).slice(0, 200)}</td>`;
+    }).join("")}</tr>`).join("") || `<tr><td colspan="${d.columns.length + 1}" class="empty">No rows</td></tr>`}</tbody>`;
+  $("dbRows").querySelectorAll("[data-sort]").forEach((th) => (th.onclick = () => {
+    if (s.sort === th.dataset.sort) s.dir = s.dir === "asc" ? "desc" : "asc"; else { s.sort = th.dataset.sort; s.dir = "asc"; }
+    loadTable();
+  }));
+  $("dbRows").querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => openRow(d.rows[b.dataset.edit])));
+  $("dbRows").querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => deleteRow(d.rows[b.dataset.del])));
+  const pages = Math.max(1, Math.ceil(d.total / d.size));
+  $("dbPager").innerHTML = `<button class="btn btn-ghost" type="button" data-pg="-1" ${d.page <= 1 ? "disabled" : ""}>‹ Prev</button> page ${d.page} of ${pages} <button class="btn btn-ghost" type="button" data-pg="1" ${d.page >= pages ? "disabled" : ""}>Next ›</button>`;
+  $("dbPager").querySelectorAll("[data-pg]").forEach((b) => (b.onclick = () => { s.page += Number(b.dataset.pg); loadTable(); }));
+}
+const keyOf = (row) => Object.fromEntries(srv.db.data.primaryKey.map((k) => [k, row[k]]));
+function dbSaved(what) {
+  toast("✓ " + what);
+  srvBanner(`${what}. Data changes apply at once; restart the backend if you changed something it reads only at start.`);
+  $("srvBannerBtn").textContent = "🔄 Restart backend now";
+  $("srvBannerBtn").onclick = () => restartBackend();
+  api("api/super/db/tables").then((t) => { srv.db.tables = t.tables; renderTables(); }).catch(() => {});
+}
+async function deleteRow(row) {
+  const key = keyOf(row);
+  if (!confirm(`Delete this row from ${srv.db.table}?\n\n${JSON.stringify(key)}\n\nThis can't be undone (rows in other tables that belong to it may go too).`)) return;
+  try { await api(`api/super/db/table/${encodeURIComponent(srv.db.table)}/row`, { method: "DELETE", body: JSON.stringify({ key }) }); dbSaved("Row deleted"); loadTable(); }
+  catch (e) { alert(e.message); }
+}
+/** Edit (row given) or add (no row): one field per column, NULL tick for nullable ones; users.password_hash takes a new plain password. */
+function openRow(row) {
+  const d = srv.db.data, adding = !row;
+  $("rowTitle").textContent = `${adding ? "＋ Add a row to" : "✏️ Edit"} ${d.table}`;
+  $("rowErr").textContent = "";
+  $("rowFields").innerHTML = d.columns.map((c, i) => {
+    const v = adding ? null : row[c.name];
+    const pw = d.table === "users" && c.name === "password_hash";
+    const ro = !adding && c.primary;
+    const note = pw ? " · type a new password to change it (stored hashed)" : c.auto ? " · automatic" : "";
+    return `<div><label for="rf${i}">${c.primary ? "🔑 " : ""}${esc(c.name)} <small>${esc(c.type)}${note}</small>${c.nullable && !ro ? `<span class="nul"><input type="checkbox" data-null="${i}" ${(adding ? c.def === null : v === null) && !pw ? "checked" : ""}/> NULL</span>` : ""}</label>
+      <textarea id="rf${i}" data-col="${esc(c.name)}" data-orig="${pw ? "" : esc(cellText(v) === "NULL" && v === null ? "" : cellText(v))}" rows="${String(v ?? "").length > 80 ? 3 : 1}" ${ro ? "readonly" : ""} placeholder="${pw ? "(unchanged)" : adding && c.def !== null ? "default: " + esc(c.def) : ""}">${pw || v === null ? "" : esc(String(v))}</textarea></div>`;
+  }).join("");
+  $("rowFields").querySelectorAll("textarea").forEach((t) => t.addEventListener("input", () => { const n = $("rowFields").querySelector(`[data-null="${t.id.slice(2)}"]`); if (n && t.value) n.checked = false; }));
+  $("rowForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const vals = {};
+    $("rowFields").querySelectorAll("textarea[data-col]").forEach((t) => {
+      if (t.readOnly) return;
+      const i = t.id.slice(2), isNull = $("rowFields").querySelector(`[data-null="${i}"]`)?.checked;
+      const c = d.columns[i];
+      if (adding) { if (isNull) vals[c.name] = null; else if (t.value !== "" || !(c.auto || c.def !== null)) vals[c.name] = t.value; return; }
+      const was = row[c.name];
+      if (d.table === "users" && c.name === "password_hash") { if (t.value) vals[c.name] = t.value; return; }
+      if (isNull) { if (was !== null) vals[c.name] = null; return; }
+      if (was === null || t.value !== String(was)) vals[c.name] = t.value;
+    });
+    if (!Object.keys(vals).length) { $("rowDialog").classList.remove("open"); return toast("Nothing changed"); }
+    try {
+      if (adding) await api(`api/super/db/table/${encodeURIComponent(d.table)}/row`, { method: "POST", body: JSON.stringify({ values: vals }) });
+      else await api(`api/super/db/table/${encodeURIComponent(d.table)}/row`, { method: "PUT", body: JSON.stringify({ key: keyOf(row), changes: vals }) });
+      $("rowDialog").classList.remove("open");
+      dbSaved(adding ? "Row added" : `Row saved (${Object.keys(vals).join(", ")})`);
+      loadTable();
+    } catch (err) { $("rowErr").textContent = err.message; }
+  };
+  openD("rowDialog");
+}
+$("dbAdd").onclick = () => openRow(null);
+
+async function runSql(confirmIt = false) {
+  const sql = $("sqlText").value.trim();
+  if (!sql) return;
+  $("sqlErr").textContent = ""; $("sqlInfo").textContent = "Running…"; $("sqlRun").disabled = true;
+  try {
+    const res = await _fetch("api/super/db/sql", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sql, confirm: confirmIt }) });
+    const d = await res.json().catch(() => ({}));
+    if (res.status === 409 && d.needsConfirm) {
+      $("sqlInfo").textContent = "";
+      if (confirm(`Are you sure?\n\n${d.reason}\n\n${sql.slice(0, 400)}`)) return runSql(true);
+      return;
+    }
+    if (!res.ok) throw new Error(d.error || `Failed (${res.status})`);
+    if (d.kind === "rows") {
+      $("sqlInfo").textContent = `${d.rows.length} row${d.rows.length === 1 ? "" : "s"}${d.limited ? " (first 500 only)" : ""} · ${d.ms} ms`;
+      $("sqlOutWrap").hidden = false;
+      $("sqlOut").innerHTML = `<thead><tr>${d.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${d.rows.map((r) => `<tr>${r.map((v) => `<td class="${v === null ? "null" : ""}" title="${esc(cellText(v)).slice(0, 500)}">${esc(cellText(v)).slice(0, 200)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+    } else {
+      $("sqlOutWrap").hidden = true;
+      $("sqlInfo").textContent = `✓ Done · ${d.affected} row${d.affected === 1 ? "" : "s"} changed · ${d.ms} ms`;
+      dbSaved(`SQL ran (${d.affected} row${d.affected === 1 ? "" : "s"} changed)`);
+      if (srv.db.table) loadTable();
+    }
+  } catch (e) { $("sqlErr").textContent = e.message; $("sqlInfo").textContent = ""; }
+  finally { $("sqlRun").disabled = false; }
+}
+$("sqlRun").onclick = () => runSql();
+$("sqlText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); runSql(); } });
+
+addEventListener("hashchange", () => { if (location.hash === "#server" && isSuper()) showSrvTab(srv.tab); else clearTimeout(srv.logTimer); });
 
 // ---------- app settings (MySQL app_config) ----------
 async function loadSettings() {
-  const { config } = await api("/api/admin/config");
+  const { config } = await api("api/admin/config");
   state.config = config;
   $("setSignup").checked = !!config.auth.allowSignup;
   $("setHours").value = config.auth.sessionHours;
@@ -612,7 +871,7 @@ $("thGrid").addEventListener("click", (e) => {
 $("thMotion").onchange = () => saveTheme({ motion: $("thMotion").checked }, $("thMotion").checked ? "Moving background on" : "Moving background off");
 async function saveSection(section, patch, label) {
   try {
-    const { value } = await api(`/api/admin/config/${section}`, { method: "PUT", body: JSON.stringify({ ...state.config[section], ...patch }) });
+    const { value } = await api(`api/admin/config/${section}`, { method: "PUT", body: JSON.stringify({ ...state.config[section], ...patch }) });
     state.config[section] = value;
     toast(`✓ ${label} saved`);
     loadLog();
@@ -654,12 +913,12 @@ $("logKind").addEventListener("click", (e) => {
 $("logUser").addEventListener("change", () => { state.logUser = $("logUser").value; state.logPage = 1; loadLog(); });
 async function loadRecent() { // overview: the latest things people did in the app (not sign-ins)
   if (!mySections().includes("activity")) return;
-  const r = await api("/api/admin/logs?page=1&kind=user");
+  const r = await api("api/admin/logs?page=1&kind=user");
   $("recentLog").innerHTML = r.items.slice(0, 6).map((l) => `<div class="lrow"><span class="w"><b>${esc(l.username || "—")}</b> ${esc(ACTIONS[l.action] || l.action)} <span class="muted">${esc(l.target || "")}</span></span><span class="m">${esc(fmtDate(l.at))}</span></div>`).join("") || '<div class="empty">Nothing yet.</div>';
 }
 async function loadLog() {
   if (!mySections().includes("activity")) return;
-  const data = await api(`/api/admin/logs?page=${state.logPage}${state.logKind ? `&kind=${state.logKind}` : ""}${state.logUser ? `&user=${encodeURIComponent(state.logUser)}` : ""}`);
+  const data = await api(`api/admin/logs?page=${state.logPage}${state.logKind ? `&kind=${state.logKind}` : ""}${state.logUser ? `&user=${encodeURIComponent(state.logUser)}` : ""}`);
   loadRecent().catch(() => {});
   const sel = $("logUser"), keep = sel.value; // the user filter lists every account
   if (sel.options.length <= 1 && state.users.length) { for (const u of state.users) sel.add(new Option(`${u.name} @${u.username}`, u.id)); sel.value = keep; }
@@ -684,7 +943,7 @@ async function loadLog() {
 
 // ---------- sign-in attempts (login_attempts) ----------
 async function loadLogins() {
-  const data = await api(`/api/admin/logins?page=${state.loginPage}`);
+  const data = await api(`api/admin/logins?page=${state.loginPage}`);
   $("logins").innerHTML = data.items.length ? data.items.map((l) => `
     <div class="lrow">
       <span class="w"><b>${esc(l.username || "—")}</b> · <span class="${l.success ? "ok" : "bad"}">${l.success ? "✓" : "✕"} ${esc(l.reason)}</span></span>
@@ -713,7 +972,7 @@ function renderTpl(text, v) {
 const SAMPLE = { agent: "Brown", owner: "DJ", org: "Telemune" };
 
 async function loadTemplates(keepKey) {
-  const { types } = await api("/api/admin/templates");
+  const { types } = await api("api/admin/templates");
   state.types = types;
   if (!keepKey || !types[state.typeKey]) state.typeKey = state.typeKey && types[state.typeKey] ? state.typeKey : Object.keys(types)[0];
   renderTypeList();
@@ -758,7 +1017,7 @@ function renderTypeEditor() {
   $("typeForm").onsubmit = async (e) => {
     e.preventDefault();
     try {
-      await api(`/api/admin/types/${encodeURIComponent(t.key)}`, { method: "PUT", body: JSON.stringify({
+      await api(`api/admin/types/${encodeURIComponent(t.key)}`, { method: "PUT", body: JSON.stringify({
         name: $("tyName").value, icon: $("tyIcon").value, description: $("tyDesc").value, role: $("tyRole").value, greeting: $("tyGreet").value,
         needsOwner: $("tyOwner").checked, defaultCalendar: $("tyCal").checked, active: $("tyActive").checked }) });
       toast("✓ Type saved");
@@ -809,7 +1068,7 @@ function templateForm(t, tp) {
     const body = { type: t.key, name: f.elements.name.value, role: f.elements.role.value, greeting: f.elements.greeting.value, goal: f.elements.goal.value, steps: f.elements.steps.value, rules: f.elements.rules.value,
       summary: f.elements.summary.value, isDefault: $(`d-${uid}`).checked, active: $(`a-${uid}`).checked };
     try {
-      await api(tp.id ? `/api/admin/templates/${encodeURIComponent(tp.id)}` : "/api/admin/templates", { method: tp.id ? "PUT" : "POST", body: JSON.stringify(body) });
+      await api(tp.id ? `api/admin/templates/${encodeURIComponent(tp.id)}` : "api/admin/templates", { method: tp.id ? "PUT" : "POST", body: JSON.stringify(body) });
       toast(tp.id ? "✓ Template saved" : "✓ Template added");
       state.draft = false;
       await loadTemplates(true);
@@ -821,7 +1080,7 @@ function templateForm(t, tp) {
     const using = tp.agents ? ` ${tp.agents} agent${tp.agents === 1 ? " uses" : "s use"} it and will go back to free conversation.` : "";
     if (!confirm(`Delete the template "${tp.name}"?${using}`)) return;
     try {
-      await api(`/api/admin/templates/${encodeURIComponent(tp.id)}`, { method: "DELETE" });
+      await api(`api/admin/templates/${encodeURIComponent(tp.id)}`, { method: "DELETE" });
       toast("✓ Template deleted");
       await loadTemplates(true);
       loadLog();
@@ -835,7 +1094,7 @@ $("newTypeBtn").onclick = async () => {
   const name = prompt("Name of the new agent type (e.g. School Office):");
   if (!name?.trim()) return;
   try {
-    const t = await api("/api/admin/types", { method: "POST", body: JSON.stringify({ name: name.trim(), icon: "✨" }) });
+    const t = await api("api/admin/types", { method: "POST", body: JSON.stringify({ name: name.trim(), icon: "✨" }) });
     state.typeKey = t.key;
     toast("✓ Type added. Fill in its persona and greeting.");
     await loadTemplates(true);
@@ -848,7 +1107,7 @@ $("newTypeBtn").onclick = async () => {
   try {
     await loadMe();
     route();
-    const [tt, pb] = await Promise.all([api("/api/templates").catch(() => ({})), api("/api/playbooks").catch(() => ({}))]);
+    const [tt, pb] = await Promise.all([api("api/templates").catch(() => ({})), api("api/playbooks").catch(() => ({}))]);
     state.myAgentTypes = tt.types || {}; state.myPbTypes = pb.types || {};
     state.myLimits = { agentTypes: state.access?.agentTypes, playbookTypes: state.access?.playbookTypes };
     const can = (v) => mySections().includes(v);
@@ -856,7 +1115,7 @@ $("newTypeBtn").onclick = async () => {
     if (can("activity")) loadLog().catch(() => {});
     if (can("logins")) loadLogins().catch(() => {});
     if (can("templates")) loadTemplates().catch((err) => ($("typeList").innerHTML = `<div class="empty">${esc(err.message)}</div>`));
-    if (isSuper() && location.hash === "#server") loadServer().catch(() => {});
+    if (isSuper() && location.hash === "#server") showSrvTab(srv.tab);
     await loadOverview();
   } catch (err) {
     $("users").innerHTML = `<tr><td colspan="10" class="empty">Couldn't load the dashboard: ${esc(err.message)}</td></tr>`;

@@ -217,7 +217,7 @@
     $("err").hidden = true;
     $("submit").disabled = true; $("submit").textContent = "Signing in…";
     try {
-      const res = await fetch("/api/login", {
+      const res = await fetch("api/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username: $("username").value, password: $("password").value, remember: $("remember").checked }),
@@ -225,7 +225,7 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Couldn't sign in. Try again.");
       $("submit").textContent = "✓ Welcome, " + (data.user?.name || "") ;
-      location.replace(data.next || "/");
+      location.replace(data.next || "./");
     } catch (err) {
       showError(err.message);
       $("password").select();
@@ -262,17 +262,17 @@
     if (body.password !== body.confirm) return suError("The passwords don't match.");
     $("suSubmit").disabled = true; $("suSubmit").textContent = "Creating your account…";
     try {
-      const res = await fetch("/api/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const res = await fetch("api/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Couldn't create the account.");
       $("suSubmit").textContent = "✓ Welcome, " + data.user.name;
-      location.replace(data.next || "/");
+      location.replace(data.next || "./");
     } catch (err) {
       suError(err.message);
       $("suSubmit").disabled = false; $("suSubmit").textContent = "Create account →";
     }
   };
-  fetch("/api/auth-options").then((r) => r.json()).then((o) => {
+  fetch("api/auth-options").then((r) => r.json()).then((o) => {
     if (!o.allowSignup) return;
     $("tabs").hidden = false; $("toUpLine").hidden = false;
     if (location.hash === "#signup") showMode(true);

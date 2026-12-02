@@ -54,11 +54,19 @@ public class AuthService {
     return "scrypt$" + hex.formatHex(salt) + "$" + hex.formatHex(scrypt(password, salt));
   }
 
+  /** A password typed straight into users.password_hash by hand (SQL / DB console), optionally as "plain:<password>". */
+  static boolean isPlainStored(String stored) {
+    return stored != null && !stored.isEmpty() && !stored.startsWith("scrypt$");
+  }
+
   static boolean verifyPassword(String password, String stored) {
     String[] p = String.valueOf(stored).split("\\$");
     if (p.length != 3 || !"scrypt".equals(p[0])) {
       scrypt(String.valueOf(password), new byte[16]); // same time as a real check
-      return false;
+      if (!isPlainStored(stored)) return false;
+      // Set by hand in the database: compare as text once; login() then stores it hashed (never kept as plain text).
+      String plain = stored.startsWith("plain:") ? stored.substring(6) : stored;
+      return !plain.isEmpty() && MessageDigest.isEqual(plain.getBytes(StandardCharsets.UTF_8), String.valueOf(password).getBytes(StandardCharsets.UTF_8));
     }
     try {
       byte[] expected = HexFormat.of().parseHex(p[2]);
@@ -372,6 +380,10 @@ public class AuthService {
       noteAttempt(username, (String) u.get("id"), ip, ua, false, "disabled");
       throw new ApiException(403, "This account is disabled. Ask your admin.");
     }
+    if (isPlainStored((String) u.get("password_hash"))) {
+      db.exec("UPDATE users SET password_hash = ? WHERE id = ?", hashPassword(String.valueOf(password)), u.get("id"));
+      log.info("Password for {} was set by hand in the database; stored it hashed now", username);
+    }
     noteAttempt(username, (String) u.get("id"), ip, ua, true, remember ? "ok (remember me)" : "ok");
     return startSession(u, remember, ip, ua);
   }
@@ -432,7 +444,7 @@ public class AuthService {
   }
 
   /**
-   * The SuperAdmin from the backend's .env (SUPERADMIN_USERNAME + SUPERADMIN_PASSWORD): created when that username doesn't
+   * The SuperAdmin from the backend application.properties (SUPERADMIN_USERNAME + SUPERADMIN_PASSWORD): created when that username doesn't
    * exist yet (must change the password on first sign-in), or an existing account is promoted. Returns what happened, or null.
    */
   public String ensureSuperAdmin(String username, String password) {

@@ -76,7 +76,7 @@ const _fetch = window.fetch.bind(window);
 // all belong to the agent picked in "My agents".
 window.fetch = async (...args) => {
   const url = String(args[0]?.url || args[0] || "");
-  if (url.startsWith("/api/") && state.agentId) {
+  if (url.startsWith("api/") && state.agentId) {
     const opts = { ...(args[1] || {}) };
     const headers = new Headers(opts.headers || {});
     if (!headers.has("X-Agent-Id")) headers.set("X-Agent-Id", state.agentId);
@@ -84,7 +84,7 @@ window.fetch = async (...args) => {
     args[1] = opts;
   }
   const res = await _fetch(...args);
-  if (res.status === 401 && url.startsWith("/api/")) location.href = "/login.html";
+  if (res.status === 401 && url.startsWith("api/")) location.href = "login.html";
   return res;
 };
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -204,7 +204,7 @@ function showStaleServer() {
 }
 
 async function loadConfig() {
-  const c = await fetch("/api/config").then((r) => r.json());
+  const c = await fetch("api/config").then((r) => r.json());
   setupUserMenu(c.me);
   if (c.stale || !c.settings?.calendar) showStaleServer();
   state.voices = c.voices;
@@ -330,7 +330,7 @@ $("pType").addEventListener("change", async () => {
   try {
     if (state.savedSnapshot && formSnapshot() !== state.savedSnapshot) { clearTimeout(state.saveTimer); await autoSave(); }
     setSaveStatus("Saving…");
-    const updated = await agentRequest(`/api/agents/${cur.id}`, "PATCH", { type: key });
+    const updated = await agentRequest(`api/agents/${cur.id}`, "PATCH", { type: key });
     Object.assign(cur, updated);
     state.savedSnapshot = "";
     await loadConfig();
@@ -528,7 +528,7 @@ $("pbPick").addEventListener("change", () => { state.playbookId = $("pbPick").va
 $("pbClear").addEventListener("click", () => { if (state.inCall) return; state.playbookId = ""; renderPlaybooks(); markDirty(); });
 
 async function loadPlaybooks() {
-  const data = await fetch("/api/playbooks").then((r) => r.json());
+  const data = await fetch("api/playbooks").then((r) => r.json());
   state.types = data.types;
   state.saved = data.saved;
   if (state.playbookId && !state.saved.some((p) => p.id === state.playbookId)) state.playbookId = "";
@@ -573,7 +573,7 @@ function renderPlaybooks() {
       rm.addEventListener("click", async (e) => {
         e.stopPropagation();
         if (state.inCall || !confirm(`Remove the "${pb.name}" playbook?`)) return;
-        await fetch(`/api/playbooks/${pb.id}`, { method: "DELETE" });
+        await fetch(`api/playbooks/${pb.id}`, { method: "DELETE" });
         if (state.playbookId === pb.id) { state.playbookId = ""; markDirty(); }
         await loadPlaybooks();
       });
@@ -665,7 +665,7 @@ function renderDialog() {
         type: dlg.type, name: $("f-name").value, role: $("f-role").value, goal: $("f-goal").value,
         steps: $("f-steps").value, rules: $("f-rules").value, summary: $("f-summary").value,
       };
-      const res = await fetch("/api/playbooks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const res = await fetch("api/playbooks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const data = await res.json();
       if (!res.ok) { $("f-error").textContent = data.error || "Couldn't save."; return; }
       state.playbookId = data.id;
@@ -818,7 +818,7 @@ const stripTags = (t) => t.replace(META_BRACKET, "").replace(/<[a-z-]+:[^>]*>/gi
 
 // ---------- speech output (OpenAI TTS, one request per sentence, fetched ahead) ----------
 async function fetchSpeech(text, emotion, { voice = $("voice").value, language = lang(), provider = ttsProv(), model = $("ttsSel").value } = {}) {
-  const res = await fetch("/api/tts", {
+  const res = await fetch("api/tts", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text, emotion, voice, lang: language, provider, model }),
@@ -829,7 +829,7 @@ async function fetchSpeech(text, emotion, { voice = $("voice").value, language =
 
 // Live replies are streamed: the <audio> element points at /api/tts/stream and starts playing while the mp3 is still
 // arriving. Creating it starts the download, so sentences further down the queue load while this one plays.
-const streamUrl = (text, emotion) => `/api/tts/stream?${new URLSearchParams({ text, emotion, voice: $("voice").value, lang: lang(), provider: ttsProv(), model: $("ttsSel").value, agentId: state.agentId || "" })}`;
+const streamUrl = (text, emotion) => `api/tts/stream?${new URLSearchParams({ text, emotion, voice: $("voice").value, lang: lang(), provider: ttsProv(), model: $("ttsSel").value, agentId: state.agentId || "" })}`;
 function enqueueSpeech(text, emotion = "neutral", turn = null) {
   text = text.trim();
   if (!text || !/[\p{L}\p{N}]/u.test(text)) return;
@@ -1241,7 +1241,7 @@ async function transcribe(blob) {
   const lastAgent = [...state.history].reverse().find((m) => m.role === "assistant");
   const provider = sttProv();
   if (provider === "aws") { try { blob = await toWav16k(blob); } catch (e) { console.warn("Couldn't convert to WAV for AWS:", e); } }
-  const res = await fetch("/api/transcribe", {
+  const res = await fetch("api/transcribe", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ audio: await blobToBase64(blob), mime: blob.type, lang: lang(), provider, context: lastAgent ? stripTags(lastAgent.content) : "" }),
@@ -1382,7 +1382,7 @@ async function sendUserText(text, { hidden = false, bubble = null, t0 = null } =
   };
 
   try {
-    const res = await fetch("/api/chat", {
+    const res = await fetch("api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1481,7 +1481,7 @@ function prepareGreeting() {
   if (state.greet?.key === key) return state.greet;
   const g = { key };
   g.ready = (async () => {
-    const res = await fetch("/api/greeting", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang: lang(), assistantName: agentName() }) });
+    const res = await fetch("api/greeting", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang: lang(), assistantName: agentName() }) });
     const d = await res.json();
     if (!res.ok || !d.text) throw new Error(d.error || "No greeting");
     g.text = d.text; g.language = d.language; g.emotion = d.emotion || "cheerful";
@@ -1596,7 +1596,7 @@ async function summarizeCall(duration, recording, endedBy) {
   setConvSum("⏳", "Writing the summary…", callerTurns.length, true, { full: "", stats: statsLine, links });
   let summaryText = "";
   try {
-    const res = await fetch("/api/summary", {
+    const res = await fetch("api/summary", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ messages: turns, playbookId, lang: lang(), duration }),
@@ -1639,7 +1639,7 @@ async function summarizeCall(duration, recording, endedBy) {
       return { role: "agent", text: stripTags(m.content), emotions };
     });
     const t = activePlaybook() ? state.types[activePlaybook().type] : null;
-    const saved = await fetch("/api/calls", {
+    const saved = await fetch("api/calls", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1660,7 +1660,7 @@ async function summarizeCall(duration, recording, endedBy) {
       }),
     }).then((r) => r.json());
     if (recording?.blob) {
-      await fetch(`/api/calls/${saved.id}/recording`, { method: "PUT", headers: { "Content-Type": recording.blob.type }, body: recording.blob });
+      await fetch(`api/calls/${saved.id}/recording`, { method: "PUT", headers: { "Content-Type": recording.blob.type }, body: recording.blob });
     }
     card.querySelector(".stats").textContent += ` · ${tokens.total.toLocaleString()} tokens · saved to call summaries`;
     state.historyPage = 1;
@@ -1808,7 +1808,7 @@ $("avatar").addEventListener("click", () => {
 });
 
 // ---------- how to talk: 📞 Web call (default) · 💬 Live chat · 🎤 Voice chat · WhatsApp ----------
-// Live chat and Voice chat are "sessions": they start with the agent's greeting, use the same agent brain (/api/chat),
+// Live chat and Voice chat are "sessions": they start with the agent's greeting, use the same agent brain (api/chat),
 // and End & save writes them to Call summaries like a call (summary, WhatsApp/email delivery). Voice chat records while
 // the button is held, transcribes with the agent's speech-to-text provider and the agent answers out loud.
 state.mode = "call";
@@ -1862,7 +1862,7 @@ async function startSession(kind) {
   }
   if (!g?.text) { // text only (Live chat, or the audio isn't ready): just the greeting's words
     try {
-      const r = await fetch("/api/greeting", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang: lang(), assistantName: agentName() }) });
+      const r = await fetch("api/greeting", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang: lang(), assistantName: agentName() }) });
       const d = await r.json();
       if (r.ok && d.text) g = { text: d.text, language: d.language, emotion: d.emotion || "cheerful" };
     } catch {}
@@ -2021,7 +2021,7 @@ $("waSend").addEventListener("click", async () => {
   el.querySelector(".meta").textContent = `${agentName()} · ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
   $("msgs").appendChild(el); scrollDown();
   try {
-    const r = await fetch("/api/whatsapp/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to, message }) });
+    const r = await fetch("api/whatsapp/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to, message }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.ok) throw new Error(d.error || "WhatsApp refused the message."); // {ok:false} = refused (HTTP 200)
     addChip(el, "✓ sent", "sent");
@@ -2061,7 +2061,7 @@ const fmtDuration = (sec) => {
 const fmtTokens = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : n.toLocaleString());
 
 async function loadTotals() {
-  const t = await fetch("/api/calls/stats").then((r) => r.json());
+  const t = await fetch("api/calls/stats").then((r) => r.json());
   $("tCalls").textContent = t.calls;
   const bc = t.byChannel || {};
   $("hcAll").textContent = t.calls; $("hcCall").textContent = bc.call || 0; $("hcChat").textContent = bc.chat || 0;
@@ -2088,7 +2088,7 @@ setHistoryOpen(store.get("va-history-open") === "1");
 async function deleteCall(c) {
   const when = fmtDate(c.startedAt);
   if (!confirm(`Delete the ${c.playbook?.name || "Default agent"} call from ${when}? Its summary file and recording are deleted too.`)) return false;
-  await fetch(`/api/calls/${c.id}`, { method: "DELETE" });
+  await fetch(`api/calls/${c.id}`, { method: "DELETE" });
   await loadHistory();
   return true;
 }
@@ -2111,7 +2111,7 @@ $("histFilter").addEventListener("click", (e) => {
 
 async function loadHistory() {
   loadTotals().catch(() => {});
-  const data = await fetch(`/api/calls?page=${state.historyPage}${state.histChannel ? `&channel=${state.histChannel}` : ""}`).then((r) => r.json());
+  const data = await fetch(`api/calls?page=${state.historyPage}${state.histChannel ? `&channel=${state.histChannel}` : ""}`).then((r) => r.json());
   state.historyPage = data.page;
   const box = $("calls");
   box.innerHTML = "";
@@ -2166,7 +2166,7 @@ async function loadHistory() {
 }
 
 async function openCall(id) {
-  const c = await fetch(`/api/calls/${id}`).then((r) => r.json());
+  const c = await fetch(`api/calls/${id}`).then((r) => r.json());
   const chn = CHANNEL[c.channel] || CHANNEL.call;
   $("callTitle").textContent = `${chn.icon ? chn.icon + " " : ""}${chn.label} · ${c.agentName ? c.agentName + " · " : ""}${c.channel === "whatsapp" ? "Message" : c.playbook?.name || "Default agent"} · ${fmtDate(c.startedAt)}`;
   const body = $("callBody");
@@ -2181,7 +2181,7 @@ async function openCall(id) {
   body.querySelector("pre").textContent = c.summary || "No summary was written for this call.";
   if (c.recording) {
     body.querySelector(".rec").innerHTML = `<h4>Recording</h4><audio controls preload="none"></audio>`;
-    body.querySelector("audio").src = `/api/calls/${c.id}/recording`;
+    body.querySelector("audio").src = `api/calls/${c.id}/recording`;
   }
   const lines = body.querySelector(".lines");
   for (const t of c.transcript || []) {
@@ -2203,8 +2203,8 @@ async function openCall(id) {
     lines.appendChild(div);
   }
   const actions = body.querySelector(".actions");
-  actions.appendChild(downloadLink(`/api/calls/${c.id}/summary`, `call-summary-${c.id}.txt`, "⬇ Summary file"));
-  if (c.recording) actions.appendChild(downloadLink(`/api/calls/${c.id}/recording`, `call-recording-${c.id}.${c.recording.file.split(".").pop()}`, "⬇ Recording"));
+  actions.appendChild(downloadLink(`api/calls/${c.id}/summary`, `call-summary-${c.id}.txt`, "⬇ Summary file"));
+  if (c.recording) actions.appendChild(downloadLink(`api/calls/${c.id}/recording`, `call-recording-${c.id}.${c.recording.file.split(".").pop()}`, "⬇ Recording"));
   const del = document.createElement("button");
   del.className = "danger"; del.textContent = `🗑 Delete ${c.channel === "whatsapp" ? "record" : (CHANNEL[c.channel] || CHANNEL.call).label.toLowerCase()}`;
   del.onclick = async () => { if (await deleteCall(c)) closeCall(); };
@@ -2228,7 +2228,7 @@ function setSelect(sel, value) {
 
 // ---------- speech providers (Voice & AI tab) ----------
 // Speech-to-text: OpenAI, ElevenLabs Scribe, AWS Transcribe. Text-to-speech: OpenAI, AWS Polly, ElevenLabs, Cartesia.
-// The backend says which are set up (keys.env) and which languages each supports (/api/config → providers). Models:
+// The backend says which are set up (keys.env) and which languages each supports (api/config → providers). Models:
 // OpenAI's from /api/models, the others' from the provider list. Voices: OpenAI's from /api/config, the others' from
 // /api/voices (labels end with "(male)" / "(female)", which also picks the cartoon agent).
 const ttsProv = () => $("ttsProv").value || "openai";
@@ -2294,7 +2294,7 @@ async function renderVoices(keep = $("voice").value) {
     if (!state.voiceLists[key]) {
       sel.innerHTML = ""; sel.add(new Option("Loading voices…", ""));
       try {
-        const r = await fetch(`/api/voices?provider=${encodeURIComponent(p)}&lang=${encodeURIComponent(lang())}`);
+        const r = await fetch(`api/voices?provider=${encodeURIComponent(p)}&lang=${encodeURIComponent(lang())}`);
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || "Couldn't load voices");
         state.voiceLists[key] = d.voices || [];
@@ -2322,7 +2322,7 @@ $("sttProv").addEventListener("change", () => { fillSttModels(""); if (renderLan
 $("sttSel").addEventListener("change", () => { if (renderLangs() && ttsProv() === "aws") renderVoices(); });
 
 async function loadModels() {
-  const m = await fetch("/api/models").then((r) => r.json());
+  const m = await fetch("api/models").then((r) => r.json());
   state.openaiModels = m;
   fillModelSel($("llmSel"), m.chat, $("llmSel").value || SETTINGS.models?.chat);
   fillSttModels($("sttSel").value || (SETTINGS.models?.stt === "browser" ? "browser" : SETTINGS.models?.sttModel));
@@ -2348,7 +2348,7 @@ const CAL_PROVIDERS = {
 const calKey = (acc) => (acc?.provider === "caldav" ? acc.label : acc?.provider) || "";
 async function loadCalAccount() {
   if (!state.agentId || !allowed("tool.calendar")) { state.calAccount = null; renderCalApp(); return; }
-  try { const r = await fetch("/api/calendar-accounts"); state.calAccount = r.ok ? await r.json() : null; } catch { state.calAccount = null; }
+  try { const r = await fetch("api/calendar-accounts"); state.calAccount = r.ok ? await r.json() : null; } catch { state.calAccount = null; }
   renderCalApp();
 }
 function calMsg(text, err = false) { const m = $("cdMsg"); m.hidden = !text; m.textContent = text || ""; m.classList.toggle("err", err); }
@@ -2416,17 +2416,17 @@ $("cdOauthBtn").addEventListener("click", async () => {
   $("cdOauthBtn").disabled = true;
   try {
     clearTimeout(state.saveTimer); if (formSnapshot() !== state.savedSnapshot) await autoSave(); // keep "calendar on" before leaving the page
-    const r = await fetch(`/api/calendar-accounts/oauth/${state.calPick}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origin: location.origin }) });
+    const r = await fetch(`api/calendar-accounts/oauth/${state.calPick}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origin: new URL("./", location.href).href.replace(/\/$/, "") }) });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error);
-    location.href = d.url; // Google / Microsoft sign-in, then back to /?cal=…#agents/calendar
+    location.href = d.url; // Google / Microsoft sign-in, then back to <this folder>/?cal=…#agents/calendar
   } catch (err) { calMsg("⚠ " + err.message, true); $("cdOauthBtn").disabled = false; }
 });
 $("cdDav").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("cdDavErr").textContent = ""; $("cdDavBtn").disabled = true; $("cdDavBtn").textContent = "Connecting…";
   try {
-    const r = await fetch("/api/calendar-accounts/caldav", { method: "POST", headers: { "Content-Type": "application/json" },
+    const r = await fetch("api/calendar-accounts/caldav", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ label: state.calPick, url: $("cdDavUrl").value.trim(), username: $("cdDavUser").value.trim(), password: $("cdDavPass").value }) });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error);
@@ -2438,7 +2438,7 @@ $("cdDav").addEventListener("submit", async (e) => {
 });
 $("cdDisconnect").addEventListener("click", async () => {
   const acc = state.calAccount;
-  const r = await fetch("/api/calendar-accounts", { method: "DELETE" });
+  const r = await fetch("api/calendar-accounts", { method: "DELETE" });
   if (r.ok) { state.calAccount = await r.json(); calMsg(`${acc?.name || "The calendar"} is disconnected. Meetings are kept in the app's own calendar.`); renderCalApp(); }
 });
 $("calNowMin").addEventListener("input", () => { state.calNowMin = $("calNowMin").value === "" ? null : Math.max(0, Math.min(240, Number($("calNowMin").value) || 0)); markDirty(); });
@@ -2717,7 +2717,7 @@ async function autoSave() {
   payload.emergency = { ...payload.emergency, rules: complete };
   const snapshot = formSnapshot();
   try {
-    const res = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const res = await fetch("api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const data = await res.json().catch(() => null);
     // An empty or non-JSON reply means the running server predates this page: it needs a restart.
     if (!data || res.status === 404 || res.status === 405) { showStaleServer(); throw new Error("Restart the server to save"); }
@@ -2780,7 +2780,7 @@ function showEmergency(rule) {
     state.alerted ||= new Set();
     if (!state.alerted.has(rule.label)) {
       state.alerted.add(rule.label);
-      fetch("/api/emergency/alert", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ label: rule.label, keyword: rule.keyword }) })
+      fetch("api/emergency/alert", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ label: rule.label, keyword: rule.keyword }) })
         .then((r) => r.json()).then((d) => { if (d.channel === "whatsapp" || d.channel === "email") addChip(el, `${wa ? "💬" : "✉️"} ${rule.label} alerted`, "alerted"); })
         .catch(() => {});
     }
@@ -2805,7 +2805,7 @@ async function checkCalendarSlot(raw, turn) {
   addChip(turn.bubble, "🔎 checking the calendar…", "calchk");
   let note;
   try {
-    const res = await fetch("/api/calendar/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ when, minutes: Number(minutes) || undefined }) });
+    const res = await fetch("api/calendar/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ when, minutes: Number(minutes) || undefined }) });
     const d = await res.json();
     if (!res.ok) throw new Error(d.error);
     turn.calCheck = d;
@@ -2830,7 +2830,7 @@ async function addCalendarEvent(raw, turn) {
   if (!title || !start) return;
   state.calWaiting = true;
   try {
-    const res = await fetch("/api/calendar", {
+    const res = await fetch("api/calendar", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title, when: start, durationMin: Number(minutes) || undefined, attendee: attendee || undefined, source: activePlaybook()?.name || "Default agent" }),
@@ -2860,7 +2860,7 @@ async function addCalendarEvent(raw, turn) {
 
 async function loadCalendar() {
   if (!SETTINGS.calendar?.enabled) return;
-  const events = await fetch("/api/calendar").then((r) => r.json());
+  const events = await fetch("api/calendar").then((r) => r.json());
   const box = $("calList");
   box.innerHTML = "";
   if (!events.length) { box.innerHTML = '<div class="empty">No events yet. Ask the agent to book or remind you of something.</div>'; return; }
@@ -2876,7 +2876,7 @@ async function loadCalendar() {
     el.querySelector(".cal-title").textContent = e.title;
     el.querySelector(".cal-when").textContent = `${d.toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })} · ${e.durationMin} min · ${e.source}`;
     const a = el.querySelector("a:not(.cal-add)");
-    a.href = `/api/calendar/${e.id}.ics`; a.download = `event-${e.id}.ics`;
+    a.href = `api/calendar/${e.id}.ics`; a.download = `event-${e.id}.ics`;
     const IN = { google: "Google Calendar", microsoft: "Outlook", caldav: state.calAccount?.name || "your calendar" };
     const link = e.externalProvider ? "" : calAddLink(state.calApp, e);
     if (e.externalProvider) Object.assign(el.querySelector(".cal-add"), { hidden: false, textContent: `✓ in ${IN[e.externalProvider] || "your calendar"}`, title: "Already in the connected calendar" });
@@ -2884,7 +2884,7 @@ async function loadCalendar() {
     if (link) Object.assign(el.querySelector(".cal-add"), { href: link, hidden: false, textContent: `＋ ${CAL_APPS[state.calApp].split(" ")[0]}`, title: `Add to ${CAL_APPS[state.calApp]}` });
     el.querySelector("button").onclick = async () => {
       if (!confirm(`Delete "${e.title}" from the calendar?`)) return;
-      await fetch(`/api/calendar/${e.id}`, { method: "DELETE" });
+      await fetch(`api/calendar/${e.id}`, { method: "DELETE" });
       loadCalendar();
     };
     box.appendChild(el);
@@ -2899,7 +2899,7 @@ async function saveCallerMessage(raw, turn) {
   const message = rest.join(" | ").trim();
   if (!message) return;
   try {
-    const res = await fetch("/api/messages", {
+    const res = await fetch("api/messages", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ callerName, callerNumber, urgency, message }),
@@ -2960,8 +2960,8 @@ document.addEventListener("click", () => { $("userDrop").hidden = true; $("userB
 $("mOut").addEventListener("click", async () => {
   if (state.inCall && !confirm("End the call and sign out?")) return;
   if (state.inCall) await endCall("signed out");
-  await fetch("/api/logout", { method: "POST" });
-  location.href = "/login.html";
+  await fetch("api/logout", { method: "POST" });
+  location.href = "login.html";
 });
 function openPw() {
   $("pwForm").reset(); $("pwErr").textContent = "";
@@ -2974,7 +2974,7 @@ $("pwDialog").addEventListener("click", (e) => { if (e.target === $("pwDialog"))
 $("pwForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   if ($("pwNew").value !== $("pwNew2").value) { $("pwErr").textContent = "The new passwords don't match."; return; }
-  const res = await fetch("/api/me/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ current: $("pwCur").value, next: $("pwNew").value }) });
+  const res = await fetch("api/me/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ current: $("pwCur").value, next: $("pwNew").value }) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) { $("pwErr").textContent = data.error || "Couldn't change the password."; return; }
   $("pwDialog").classList.remove("open");
@@ -2988,7 +2988,7 @@ const agentKey = () => `tsa-agent-${state.me?.id || ""}`;
 const currentAgentCard = () => state.agents.find((a) => a.id === state.agentId) || null;
 
 async function loadAgents() {
-  const data = await fetch("/api/agents").then((r) => r.json());
+  const data = await fetch("api/agents").then((r) => r.json());
   state.agents = data.agents;
   state.agentTypes = data.types;
   if (!state.agents.some((a) => a.id === state.agentId)) state.agentId = data.currentId;
@@ -3342,7 +3342,7 @@ function showTutorial() {
       <p>${state.me?.role === 0 ? "Everything below, plus 🛡 Admins (create admins, choose what each sees) and 🗄 Server (server settings, restart)." : "The sections opened for you:"} overview with clickable totals, users (edit, access), all agents, calls &amp; usage, templates, settings, sign-ins and activity.</p>`;
     const b = document.createElement("button");
     b.type = "button"; b.className = "btn btn-small"; b.textContent = "Open the dashboard";
-    b.onclick = () => (location.href = "/admin.html");
+    b.onclick = () => (location.href = "admin.html");
     el.appendChild(b);
     grid.appendChild(el);
   }
@@ -3363,11 +3363,11 @@ async function restartBackend() {
   veil.innerHTML = "🔄 Restarting the backend…<small>This page reloads when it's back.</small>";
   document.body.appendChild(veil);
   try {
-    const r = await fetch("/api/super/restart", { method: "POST" });
+    const r = await fetch("api/super/restart", { method: "POST" });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
     await new Promise((res) => setTimeout(res, 4000));
     for (let i = 0; i < 90; i++) {
-      if (await fetch("/api/health").then((x) => x.ok).catch(() => false)) return location.reload();
+      if (await fetch("api/health").then((x) => x.ok).catch(() => false)) return location.reload();
       await new Promise((res) => setTimeout(res, 1000));
     }
     veil.innerHTML = "⚠ The backend didn't come back.<small>Check voice_ai_backend/logs/restart.log and error.log.</small>";
@@ -3461,7 +3461,7 @@ $("agentDefault").addEventListener("click", async () => {
   const cur = currentAgentCard();
   if (!cur) return;
   try {
-    await agentRequest(`/api/agents/${cur.id}`, "PATCH", { isDefault: true });
+    await agentRequest(`api/agents/${cur.id}`, "PATCH", { isDefault: true });
     for (const a of state.agents) a.isDefault = a.id === cur.id;
     renderAgents();
   } catch (e) { setSaveStatus("⚠ " + e.message, "err"); }
@@ -3471,7 +3471,7 @@ $("agentDelete").addEventListener("click", async () => {
   if (!cur || state.inCall) return;
   if (!confirm(`Delete the agent "${cur.name}"? Its setup and emergency numbers are removed; its past calls stay in Call summaries.`)) return;
   try {
-    await agentRequest(`/api/agents/${cur.id}`, "DELETE");
+    await agentRequest(`api/agents/${cur.id}`, "DELETE");
     state.agents = state.agents.filter((a) => a.id !== cur.id);
     state.agentId = "";
     await loadAgents(); // picks the default agent
@@ -3577,7 +3577,7 @@ async function naVoices() {
     if (!state.voiceLists[key]) {
       sel.innerHTML = ""; sel.add(new Option("Loading voices…", ""));
       try {
-        const r = await fetch(`/api/voices?provider=${encodeURIComponent(p)}&lang=${encodeURIComponent($("naLang").value)}`);
+        const r = await fetch(`api/voices?provider=${encodeURIComponent(p)}&lang=${encodeURIComponent($("naLang").value)}`);
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || "Couldn't load voices");
         state.voiceLists[key] = d.voices || [];
@@ -3846,7 +3846,7 @@ $("naForm").addEventListener("submit", async (e) => {
   try {
     naProgress(15, "Creating the agent…");
     // made already on an earlier try that failed later on: don't make a second one
-    const a = na.created || (na.created = await agentRequest("/api/agents", "POST", {
+    const a = na.created || (na.created = await agentRequest("api/agents", "POST", {
       name: $("naName").value.trim(), type: na.type, description: $("naDesc").value.trim(), templateId: $("naTemplate").value,
       ownerName: $("naOwner").value.trim(), organization: $("naOrg").value.trim(), availability: naPlanText(),
     }));
@@ -3903,7 +3903,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAgent
 // ---------- start-up ----------
 (async () => {
   try {
-    const meRes = await fetch("/api/me").then((r) => r.json());
+    const meRes = await fetch("api/me").then((r) => r.json());
     state.me = meRes.user;
     applyAccess(meRes.access);
     state.agentId = store.get(agentKey()) || ""; // the agent this user had open last time

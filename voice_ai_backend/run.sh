@@ -4,7 +4,8 @@
 #   ./run.sh              build if the code changed, then start in the foreground (Ctrl+C stops it)
 #   ./run.sh --build      only build target/smartai-backend.jar
 #
-# Settings: .env (secrets, MySQL, port, log levels; copy .env.example) and config.json (first-start app settings).
+# Settings: application.properties (one file, grouped by category; copy application.properties.example) and the
+# app_config table in MySQL. An old .env + keys.env are moved into application.properties on the first start.
 # Logs: logs/backend.log (everything) and logs/error.log (problems). Recordings: data/users/<userId>/recordings/.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -28,14 +29,21 @@ if [ ! -f "$JAR" ] || [ -n "$(find src pom.xml db -newer "$JAR" -type f 2>/dev/n
 fi
 [ "${1:-}" = "--build" ] && { say "Built $JAR"; exit 0; }
 
-# 3. Settings
-if [ ! -f .env ]; then
-  cp .env.example .env
-  fail "Created .env from .env.example. Fill in OPENAI_API_KEY and the MySQL login, then run ./run.sh again."
+# 3. Settings: application.properties (an old .env / keys.env is moved into it by the backend on start)
+CONF=application.properties
+if [ ! -f "$CONF" ] && [ ! -f .env ] && [ ! -f keys.env ]; then
+  cp application.properties.example "$CONF"
+  fail "Created $CONF from application.properties.example. Fill in OPENAI_API_KEY and the MySQL login, then run ./run.sh again."
 fi
-grep -Eq '^OPENAI_API_KEY=.+' .env || warn "OPENAI_API_KEY is empty in .env: the API starts, but agents can't reply until you add it."
-grep -Eq '^MYSQL_USER=.+' .env || warn "MYSQL_* settings are missing in .env (see .env.example)."
-BACKEND_PORT="${BACKEND_PORT:-$(sed -n 's/^BACKEND_PORT=//p' .env | tail -1)}"
+conf() { # value of a setting: environment first, then application.properties, then the old .env
+  local v="${!1:-}"
+  [ -z "$v" ] && [ -f "$CONF" ] && v="$(sed -n "s/^$1[[:space:]]*=[[:space:]]*//p" "$CONF" | tail -1)"
+  [ -z "$v" ] && [ -f .env ] && v="$(sed -n "s/^$1=//p" .env | tail -1)"
+  printf '%s' "$v"
+}
+[ -n "$(conf OPENAI_API_KEY)" ] || warn "OPENAI_API_KEY is empty in $CONF: the API starts, but agents can't reply until you add it."
+[ -n "$(conf MYSQL_USER)" ] || warn "MYSQL_* settings are missing in $CONF (see application.properties.example)."
+BACKEND_PORT="$(conf BACKEND_PORT)"
 BACKEND_PORT="${BACKEND_PORT:-8324}"
 
 # 4. Port: restart an older copy of this backend, refuse to touch anything else
@@ -47,7 +55,7 @@ for pid in $(lsof -ti tcp:"$BACKEND_PORT" -sTCP:LISTEN 2>/dev/null || true); do
     kill "$pid" 2>/dev/null || true
     for _ in $(seq 1 40); do kill -0 "$pid" 2>/dev/null || break; sleep 0.25; done
   else
-    fail "Port $BACKEND_PORT is used by another program: ${cmd:-unknown}. Stop it or change BACKEND_PORT in .env."
+    fail "Port $BACKEND_PORT is used by another program: ${cmd:-unknown}. Stop it or change BACKEND_PORT in $CONF."
   fi
 done
 
@@ -64,7 +72,7 @@ for i in $(seq 1 120); do
   fi
   if ! kill -0 "$PID" 2>/dev/null; then
     tail -25 logs/error.log
-    fail "Stopped while starting (see logs/error.log and logs/backend.log). Is MySQL running and are MYSQL_* in .env right?"
+    fail "Stopped while starting (see logs/error.log and logs/backend.log). Is MySQL running and are MYSQL_* in $CONF right?"
   fi
   [ "$i" -eq 120 ] && fail "Didn't start within 60 seconds (see logs/error.log)."
   sleep 0.5

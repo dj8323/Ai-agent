@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Map;
 
-/** Start-up (before requests are served): seed app settings from config.json, create the first admin if needed. */
+/** Start-up (before requests are served): seed app settings (app_config) from defaults.json, create the first admin if needed. */
 @Component
 public class Bootstrap {
   private static final Logger log = LoggerFactory.getLogger(Bootstrap.class);
@@ -38,7 +38,7 @@ public class Bootstrap {
     config.seed();
     Map<String, Object> admin = auth.ensureAdmin();
     String sup = auth.ensureSuperAdmin(env.getProperty("SUPERADMIN_USERNAME"), env.getProperty("SUPERADMIN_PASSWORD"));
-    if (sup != null) log.info("SuperAdmin: {} (from SUPERADMIN_USERNAME in .env; remove SUPERADMIN_PASSWORD from .env now)", sup);
+    if (sup != null) log.info("SuperAdmin: {} (from SUPERADMIN_USERNAME in application.properties; remove SUPERADMIN_PASSWORD from it now)", sup);
     if (admin != null) {
       log.info("Created admin account \"admin\" (password admin@123, change it after signing in).");
     }
@@ -52,6 +52,6 @@ public class Bootstrap {
         J.get(cfg, "models.chat"), J.get(cfg, "models.tts"));
     log.info("Logs: {}/backend.log (everything; detail level {}, SQL level {}), error.log (WARN+). Times are UTC.",
         env.getProperty("LOG_DIR", "logs"), env.getProperty("LOG_LEVEL", "DEBUG"), env.getProperty("SQL_LOG", "DEBUG"));
-    if (!openai.hasKey()) log.warn("OPENAI_API_KEY is not set — calls will fail until you add it to .env");
+    if (!openai.hasKey()) log.warn("OPENAI_API_KEY is not set — calls will fail until you add it to application.properties (SuperAdmin → Server)");
   }
 }
