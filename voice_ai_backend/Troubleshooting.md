@@ -5,9 +5,13 @@ what each table holds, and ready-to-run SQL queries.
 
 ## 1. Log files
 
-voice_ai_backend writes its logs to `voice_ai_backend/logs/` (`LOG_DIR` in `.env` moves them). The web app has its own:
+voice_ai_backend writes its logs to `voice_ai_backend/logs/` (`LOG_DIR` in `application.properties` moves them). The web app has its own:
 `voice_ai_web/logs/web.log` (one line per request with the same `[request id]`) and `voice_ai_web/logs/error.log`. Old files are rotated daily (or at the
 size limit) into `logs/archive/` as `.gz`.
+
+The SuperAdmin can follow all of them live in the browser: Admin → 🗄 Server → 📜 Live logs (backend `backend.log`,
+`error.log`, `restart.log`; web app `web.log`, `error.log`, `restart.log`). The viewer's own polls are not written to the logs.
+`logs/restart.log` holds the output of restarts started from that page.
 
 Only two files:
 
@@ -35,8 +39,8 @@ directly. India time = UTC + 5:30.
 
 | Setting | Where | Values | Effect |
 |---|---|---|---|
-| `LOG_LEVEL` | `.env`, then restart | `DEBUG` (default), `INFO` | `INFO` drops the detail lines (caller's words, replies…) from `backend.log` |
-| `SQL_LOG` | `.env`, then restart | `DEBUG` (default), `INFO` | `INFO` drops the SQL lines from `backend.log` (slow/failed SQL are still logged, also in `error.log`) |
+| `LOG_LEVEL` | `application.properties` (category Logging), then restart | `DEBUG` (default), `INFO` | `INFO` drops the detail lines (caller's words, replies…) from `backend.log` |
+| `SQL_LOG` | `application.properties` (category Logging), then restart | `DEBUG` (default), `INFO` | `INFO` drops the SQL lines from `backend.log` (slow/failed SQL are still logged, also in `error.log`) |
 | Live change | `PUT /api/admin/log-level` (admin) | `{"logger":"com.telemune" or "SQL","level":"DEBUG/INFO/WARN/ERROR"}` | Changes at once, until the next restart. `GET /api/admin/log-level` shows the current levels |
 
 Thresholds built in: SQL slower than **500 ms** → WARN "Slow SQL"; API requests slower than **3 s** → WARN "(slow)"
@@ -79,8 +83,8 @@ The OpenAI `request id` (`req_…`) is what OpenAI support asks for.
 
 | Symptom | Look for | Likely cause / fix |
 |---|---|---|
-| Backend won't start | `logs/error.log` (last 30 lines) | MySQL not running, wrong `MYSQL_*` in `.env`, port 8324 in use |
-| "Server is missing a valid OPENAI_API_KEY" | `error.log`: `OpenAI answered HTTP 401` | Key missing/wrong in `.env`; restart |
+| Backend won't start | `logs/error.log` (last 30 lines) | MySQL not running, wrong `MYSQL_*` in `application.properties`, port 8324 in use |
+| "Server is missing a valid OPENAI_API_KEY" | `error.log`: `OpenAI answered HTTP 401` | Key missing/wrong in `application.properties` (or SuperAdmin → 🗄 Server); restart |
 | "Rate limited or out of credit" | `error.log`: `OpenAI answered HTTP 429` | OpenAI billing / limits |
 | "A model … isn't available" | `error.log`: `OpenAI answered HTTP 404` + message | Model name in Admin → App settings or the agent's Voice & AI |
 | Agent slow to answer | `backend.log`: `OpenAI chat … first token N ms`, `OpenAI transcribe … in N ms` | First token > 2.5 s = model/OpenAI; transcription slow = long recordings |
@@ -93,6 +97,8 @@ The OpenAI `request id` (`req_…`) is what OpenAI support asks for.
 | Something saved wrong | `backend.log` SQL lines for that request id: the exact UPDATE/INSERT and its values | |
 | Server error 500 | `error.log`: `Request failed with an unexpected error` + Java stack trace | Send the stack trace to the developer |
 | Database error | `error.log`: `SQL failed (N ms): <sql> | args=[…] | <MySQL message>` | Missing column (restart runs migrations), data too long, duplicate key |
+| Settings seem ignored | `logs/error.log`: `[settings] Moved … into application.properties` (first start only); an environment variable with the same name | Environment variables win over the file. Old `.env` / `keys.env` are only read once (then renamed `*.migrated-<time>`) |
+| Locked out / forgot a password | `users.password_hash` | Type a plain password into `password_hash` (SQL or 🗃 Database); it works at the next sign-in and is then stored hashed |
 | Recording missing | `backend.log`: `Recording for call <id>: N KB … saved / not saved` | Size over `history.maxRecordingMB`; file in `data/users/<userId>/recordings/` |
 
 ## 4. Tables (MySQL database `ai-agent`)
@@ -101,7 +107,7 @@ All times are UTC. Ids are 8-character hex strings unless noted.
 
 | Table | Holds | Key columns |
 |---|---|---|
-| `roles` | 1 = admin, 2 = user | id, name |
+| `roles` | 0 = SuperAdmin, 1 = admin, 2 = user | id, name |
 | `users` | Accounts | id, username, name, email, role_id, password_hash (scrypt), disabled, must_change_password, signup_source, created_at, last_login_at, deleted_at (soft delete) |
 | `sessions` | Signed-in browsers | token_hash (SHA-256 of the cookie), user_id, ip, user_agent, created_at, expires_at |
 | `login_attempts` | Every sign-in try | username, user_id, ip, user_agent, success (0/1), reason, created_at |
@@ -123,11 +129,12 @@ Activity `action` values: `auth.login`, `auth.login_failed`, `auth.logout`, `aut
 `agent.create`, `agent.update`, `agent.delete`, `agent.settings`, `calendar.add`, `calendar.delete`, `call.save`,
 `call.delete`, `message.add`, `message.delete`, `playbook.add`, `playbook.delete`, `user.create`, `user.update`,
 `user.delete`, `config.update`, `type.create`, `type.update`, `template.create`, `template.update`,
-`template.delete`, `log.level`.
+`template.delete`, `log.level`, and SuperAdmin only: `server.config`, `server.restart`, `db.update`, `db.insert`, `db.delete`, `db.sql`.
 
 ## 5. Troubleshooting queries
 
-Connect: `mysql -h <MYSQL_HOST> -u <MYSQL_USER> -p ai-agent` (values from `.env`).
+Connect: `mysql -h <MYSQL_HOST> -u <MYSQL_USER> -p ai-agent` (values from `application.properties`), or SuperAdmin → 🗄 Server → 🗃 Database
+(one statement at a time; reads show up to 500 rows; DROP/TRUNCATE/ALTER and UPDATE/DELETE without WHERE ask again first).
 
 ### One request / one user
 

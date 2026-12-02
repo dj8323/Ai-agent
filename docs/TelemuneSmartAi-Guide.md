@@ -69,30 +69,48 @@ On one computer, `./runScript.sh` in the `voice-assistant` folder starts both; t
 | OpenAI API key | From platform.openai.com; pays for chat, voice and transcription |
 | Browser | Chrome or Edge for live captions; any browser with a microphone works for OpenAI speech-to-text |
 
-### The backend's .env file (secrets only)
+### Settings: one file per app
+
+Settings live in two places only: each app's **`application.properties`** and the MySQL table **`app_config`**.
+
+The backend's file, `voice_ai_backend/application.properties` (secrets, never committed), is grouped by category, each
+starting with a line like `# ===== [Database] =====` (Server, Database, OpenAI, Accounts & security, Logging, Speech: AWS,
+Speech: ElevenLabs, Speech: Cartesia, Email (SMTP), WhatsApp, SMS, Calendar sign-in, Other):
 
 ```
-OPENAI_API_KEY=sk-...
+# ===== [Server] =====
+BACKEND_PORT=8324
+BACKEND_HOST=127.0.0.1
+
+# ===== [Database] =====
 MYSQL_HOST=localhost
 MYSQL_PORT=3306
 MYSQL_USER=root
 MYSQL_PASSWORD=...
 MYSQL_DATABASE=ai-agent
-BACKEND_PORT=8324
-BACKEND_HOST=127.0.0.1
+
+# ===== [OpenAI] =====
+OPENAI_API_KEY=sk-...
 ```
 
-Copy `voice_ai_backend/.env.example` to `voice_ai_backend/.env` and fill it in. It is never committed to git.
-The web app needs no secrets: its `voice_ai_web/config.json` holds `port`, `httpsPort` and `backendUrl` (where the backend runs).
+Copy `voice_ai_backend/application.properties.example` to `voice_ai_backend/application.properties` and fill it in
+(`run.sh` copies it for you when there is no settings file). The web app's file, `voice_ai_web/application.properties`
+(no secrets), holds `web.port`, `web.https-port`, `backend.url` (where the backend runs), `web.base-path` and the HTTPS,
+log and calendar-bridge settings; it is made on the first start from its example.
+Environment variables with the same names still win. An old `.env` / `keys.env` (backend) or `config.json` / `.env` (web) is
+moved into `application.properties` on the first start and renamed `*.migrated-<time>`; the key names are the same.
 
 ### Starting the app
 
-1. Run `./runScript.sh`. It starts `voice_ai_backend/run.sh` (checks Java and `.env`, builds when the code changed, restarts an older copy, starts on port 8324, logs in `voice_ai_backend/logs/`) and then `voice_ai_web/run.sh` (checks Node, makes the HTTPS certificate, starts on 8323 and 8443, logs in `voice_ai_web/logs/`), and opens Chrome (`NO_OPEN=1 ./runScript.sh` skips the browser). Ctrl+C stops both. Each app can also be started on its own with `./run.sh` in its folder.
-2. On every start the backend creates any missing tables, adds the ready-made agent types and templates (`voice_ai_backend/db/seed.sql`) if they're not there yet, copies the default settings from `voice_ai_backend/config.json` into the database the first time, and creates the admin account if there are no users.
+1. Run `./runScript.sh`. It starts `voice_ai_backend/run.sh` (checks Java and `application.properties`, builds when the code changed, restarts an older copy, starts on port 8324, logs in `voice_ai_backend/logs/`) and then `voice_ai_web/run.sh` (checks Node, makes the HTTPS certificate, starts on 8323 and 8443, logs in `voice_ai_web/logs/`), and opens Chrome (`NO_OPEN=1 ./runScript.sh` skips the browser). Ctrl+C stops both. Each app can also be started on its own with `./run.sh` in its folder.
+2. On every start the backend creates any missing tables, adds the ready-made agent types and templates (`voice_ai_backend/db/seed.sql`) if they're not there yet, copies the default settings (built into the backend, `defaults.json`) into the `app_config` table the first time, and creates the admin account if there are no users.
 3. Open http://localhost:8323. Signed-out visitors are sent to the login page.
 4. Sign in as **admin / admin@123** and change the password straight away (a banner reminds you).
 
-The page ports are in `voice_ai_web/config.json` (`port`, `httpsPort`); the backend port in `voice_ai_backend/.env` as `BACKEND_PORT`. After changing backend code, run `./run.sh` (or `./runScript.sh`) again: it rebuilds and restarts. The backend listens only on this computer by default; the browser always goes through the web app. To run the two on different servers: set `backendUrl` in the web app's config.json, and `BACKEND_HOST=0.0.0.0` plus `TRUSTED_PROXIES=<web server IP>` in the backend's `.env`.
+The page ports are in `voice_ai_web/application.properties` (`web.port`, `web.https-port`); the backend port in `voice_ai_backend/application.properties` as `BACKEND_PORT`. After changing backend code, run `./run.sh` (or `./runScript.sh`) again: it rebuilds and restarts. The backend listens only on this computer by default; the browser always goes through the web app. To run the two on different servers: set `backend.url` in the web app's `application.properties`, and `BACKEND_HOST=0.0.0.0` plus `TRUSTED_PROXIES=<web server IP>` in the backend's.
+
+**Under a folder** (e.g. `https://tryai.telemune.com/smart-ai/`): every address the pages use is relative, so the app works there
+with no edits when the proxy in front strips the folder. If the proxy keeps the folder, set `web.base-path=/smart-ai` in the web app.
 
 ### Opening the app from other computers (HTTPS)
 
@@ -119,7 +137,7 @@ Good to know:
 
 - **IP address changed** (e.g. a new Wi-Fi)? `voice_ai_web/run.sh` notices and makes a new certificate; computers that trusted
   the old one need the new `server.crt`. `voice_ai_web/scripts/make-cert.sh --force` makes a new one by hand.
-- HTTPS port: `httpsPort` in `voice_ai_web/config.json` (8443) or `HTTPS_PORT` in `voice_ai_web/.env`. `HTTPS=off` there turns it off.
+- HTTPS port: `web.https-port` in `voice_ai_web/application.properties` (8443). `web.https=off` there turns it off.
   Allow ports 8323 and 8443 in the computer's firewall if other computers can't connect.
 - Over https the sign-in cookie is marked **Secure** (never sent over plain http).
 - For a real server with a domain name, use a trusted certificate instead (e.g. Caddy or nginx with Let's Encrypt in
@@ -157,7 +175,8 @@ The admin picks name, username, role and a temporary password (a Generate button
 
 ### Safety rules built in
 
-- Passwords are stored only as scrypt hashes, never as plain text.
+- Passwords are stored only as scrypt hashes, never as plain text. If someone types a plain password straight into `users.password_hash`
+  (with SQL or the SuperAdmin's 🗃 Database tab; optionally as `plain:<password>`), it works at the next sign-in and is then stored hashed.
 - Sessions are a random token in a secure cookie; the database stores only its SHA-256 fingerprint.
 - There is always at least one active admin: the last admin cannot be demoted, disabled or deleted, and admins cannot remove their own access.
 - Deleting a user hides the account and frees the username, but keeps their agents, calls and recordings in the database so nothing is lost by mistake.
@@ -268,7 +287,7 @@ Every text box and dropdown reacts as you use it: placeholders gently breathe wh
 
 In **🧰 Tools → 📨 Call summaries**, switch on **WhatsApp** and/or **Email** and enter the number (with country code) or
 email address (several: separate with commas). After every call the AI summary is sent there automatically, in the
-background; it also stays in Call summaries as always. Email uses the Gmail account in `voice_ai_backend/keys.env`;
+background; it also stays in Call summaries as always. Email uses the Gmail account in `voice_ai_backend/application.properties`;
 WhatsApp uses the Telemune WhatsApp gateway (template `ai_message_summary`). **Flash SMS** is shown and will be added later.
 A channel the server isn't set up for shows "not set up on the server yet".
 
@@ -409,7 +428,7 @@ An admin with **⚙️ Settings** picks one look for the whole site in **Setting
 
 ## SuperAdmin
 
-Above the admins there is one **SuperAdmin** (role 0). It is set up on the server, not in the browser (steps in `voice_ai_backend/README.md` → SuperAdmin: two lines in `.env`, restart, sign in, change the password, remove the password line).
+Above the admins there is one **SuperAdmin** (role 0). It is set up on the server, not in the browser (steps in `voice_ai_backend/README.md` → SuperAdmin: two lines in `application.properties`, restart, sign in, change the password, remove the password line). It is an ordinary row in `users` with `role_id` 0.
 
 **Hidden from everyone else.** Admins and users never see the SuperAdmin: it is left out of the users list, the totals, Created by, Calls & usage, template counts, the activity log and the sign-in list. Opening it by id answers "User not found", and the SuperAdmin pages answer "Not found". Messages to admins never name it.
 
@@ -418,8 +437,21 @@ The SuperAdmin sees everything an admin sees, plus:
 | Where | What |
 | --- | --- |
 | 🛡 Admins | Every admin with email, status, last sign-in, who created them, the dashboard sections they can open, what is switched off for them, and **the users each admin created**. **＋ Add admin**; **✏️ Edit & access** changes their details and ticks which **dashboard sections** they see (Overview, Users, Agents, Calls & usage, Templates, Settings, Sign-ins, Activity) and which **app features** they get |
-| 🗄 Server | The backend's `.env` (MySQL, ports, logging) and `keys.env` (provider keys), one box per setting. Passwords and keys show as •••• and only change when you type a new value; a copy of the old file is kept. Below: every **app configuration** section from the database as JSON. Server file changes apply after a restart |
+| 🗄 Server | Three tabs, see **The Server page** below |
 | 🔄 Restart backend | In the dashboard header, on the Server page and in the main page's user menu. The page waits and reloads when the backend is back (about 10 seconds) |
+
+### The Server page (SuperAdmin only)
+
+Admin dashboard → **🗄 Server** has three tabs and two buttons, **🔄 Restart web app** and **🔄 Restart backend**:
+
+| Tab | What |
+| --- | --- |
+| ⚙️ Settings | Both settings files, `voice_ai_backend/application.properties` and `voice_ai_web/application.properties`, one box per setting, grouped by category, with a search box. Passwords and keys show as •••• and only change when you type a new value; a copy of the old file is kept in `config-backups/`. Below: every **app configuration** section (`app_config`) as JSON, applied at once. File changes apply after a restart |
+| 📜 Live logs | The backend's `backend.log`, `error.log`, `restart.log` and the web app's `web.log`, `error.log`, `restart.log`, following new lines live. Filter by text, WARN / ERROR only, pause, clear the view. Watching does not add lines to the logs |
+| 🗃 Database | Every table: browse, search, sort, edit, add and delete rows. A SQL box runs one statement at a time (reads show up to 500 rows). DROP, TRUNCATE, ALTER, RENAME, GRANT, REVOKE, MySQL user changes and UPDATE or DELETE without WHERE ask a second time first. A password typed into `users.password_hash` here is stored hashed |
+
+Every change is in the activity log (`server.config`, `server.restart`, `db.update`, `db.insert`, `db.delete`, `db.sql`). For
+everyone else these pages and their addresses answer "Not found".
 
 **Who sees what.** Admins create users (only the SuperAdmin creates admins). In **✏️ Edit** an admin ticks what each user can see in the app: the talk channels (Web call, Live chat, Voice chat, WhatsApp), the Agent studio tabs (Profile, Voice & AI, Availability, Tools) and the tools inside (Calendar, Emergency, Playbook, Call summaries delivery), the Call summaries list, and whether they may create or delete agents. An admin can only give what it has itself; the SuperAdmin sets that for each admin. The same window also limits **which agent types** a user (or admin) can pick and **which playbook types** they can add, with a count such as *3 of 15*; ticking every box means all types, including ones added later. A user made by an admin never gets more types or features than that admin has, even if its access was never edited or the admin was limited later. The 🛡 Admins cards show each admin's counts. The **Created by** column in Users shows who made each account.
 
@@ -523,10 +555,10 @@ Deleting an agent keeps its calls, events and messages (their agent link is clea
 | `voice_ai_backend/data/users/<userId>/recordings/` | Call recordings (.webm) |
 | `backups/pre-mysql-2026-11-17/` | Full copy of the old file-based data before the move to MySQL |
 | `backups/pre-login-2026-11-17/` | Older copy from before accounts were added |
-| `voice_ai_backend/.env` | OpenAI key, MySQL login, backend port (never committed) |
-| `voice_ai_backend/config.json` | First-start defaults copied into `app_config` |
+| `voice_ai_backend/application.properties` | All backend server settings and secrets: OpenAI key, MySQL login, port, logging, provider keys (never committed) |
+| `voice_ai_backend/config-backups/`, `voice_ai_web/config-backups/` | A copy of the settings file before each save from 🗄 Server |
 | `voice_ai_backend/logs/backend.log`, `error.log` | The backend's logs: everything / problems only |
-| `voice_ai_web/config.json` | Page ports and the backend address |
+| `voice_ai_web/application.properties` | Page ports, the backend address, base path, HTTPS (never committed) |
 | `voice_ai_web/logs/web.log`, `error.log` | The web app's logs: every request / problems only |
 | `voice_ai_web/certs/` | The HTTPS certificate (never committed) |
 
@@ -644,7 +676,7 @@ The backend writes two log files in `voice_ai_backend/logs/` (times in UTC, like
 Every line has a **request id**, e.g. `[08c2f1f2]`. The browser gets the same id in the `X-Request-Id` header, and it is
 saved in the `api_logs` and `activity_logs` tables, so `grep 08c2f1f2 voice_ai_backend/logs/backend.log` shows one request from start to end. The web app keeps its own
 `voice_ai_web/logs/web.log` (one line per request, ending with the same `[08c2f1f2]`) and `error.log`.
-Set `LOG_LEVEL=INFO` / `SQL_LOG=INFO` in the backend's `.env` for less detail. **voice_ai_backend/Troubleshooting.md** lists every table and
+Set `LOG_LEVEL=INFO` / `SQL_LOG=INFO` in the backend's `application.properties` for less detail. **voice_ai_backend/Troubleshooting.md** lists every table and
 ready-made SQL queries for sign-in, error, speed, call and agent problems.
 
 ### Troubleshooting
@@ -652,10 +684,10 @@ ready-made SQL queries for sign-in, error, speed, call and agent problems.
 | Symptom | Fix |
 | --- | --- |
 | "The microphone needs https or localhost" | You opened the page by IP over http. Use the https address the web app prints (e.g. `https://192.168.0.100:8443`); see *Opening the app from other computers* |
-| "The backend stopped while starting" | Start MySQL and check the `MYSQL_*` values in `voice_ai_backend/.env`; details in `voice_ai_backend/logs/error.log` |
-| "The backend isn't running" page or error | Start voice_ai_backend (`./run.sh` in its folder) or everything with `./runScript.sh`; check `backendUrl` in `voice_ai_web/config.json` |
+| "The backend stopped while starting" | Start MySQL and check the `MYSQL_*` values in `voice_ai_backend/application.properties`; details in `voice_ai_backend/logs/error.log` |
+| "The backend isn't running" page or error | Start voice_ai_backend (`./run.sh` in its folder) or everything with `./runScript.sh`; check `backend.url` in `voice_ai_web/application.properties` |
 | "Backend build failed" | Install a JDK 21+ and Maven, then run `./runScript.sh` again |
-| "Server is missing a valid OPENAI_API_KEY" | Add the key to `voice_ai_backend/.env` and restart the backend |
+| "Server is missing a valid OPENAI_API_KEY" | Add the key to `voice_ai_backend/application.properties` (or SuperAdmin → 🗄 Server) and restart the backend |
 | Anything else | Open `voice_ai_backend/logs/error.log`, take the request id from the line, then `grep <id> voice_ai_backend/logs/*.log voice_ai_web/logs/*.log` (see voice_ai_backend/Troubleshooting.md) |
 | "Rate limited or out of credit" | Check OpenAI billing |
 | Microphone doesn't work | Use Chrome or Edge at http://localhost (the Claude in-app browser blocks the mic) |

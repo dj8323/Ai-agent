@@ -20,21 +20,33 @@ BouncyCastle `bcprov` (scrypt passwords). No JPA.
 ## Set up and run
 
 ```bash
-cp .env.example .env      # then fill in OPENAI_API_KEY and the MySQL login
+cp application.properties.example application.properties   # then fill in OPENAI_API_KEY and the MySQL login
 ./run.sh                  # builds when the code changed, starts on port 8324 (Ctrl+C stops it)
 ./run.sh --build          # only build target/smartai-backend.jar
 ```
 
+`run.sh` copies the example itself when no settings file exists.
 Check it: `curl http://127.0.0.1:8324/api/health` → `{"ok":true}`.
 On every start it creates missing tables (`db/schema.sql`), adds missing columns, adds the ready-made agent types and
-templates (`db/seed.sql`, kept if an admin edited them), copies `config.json` into `app_config` the first time, and
+templates (`db/seed.sql`, kept if an admin edited them), fills `app_config` from `defaults.json` the first time, and
 creates **admin / admin@123** when there are no users (change it at once).
 
-Run it from this folder (or set `APP_HOME`): it reads `.env`, `config.json` and `data/` from here.
+Run it from this folder (or set `APP_HOME`): it reads `application.properties` and `data/` from here.
 
 ## Configuration
 
-**`.env`** (secrets and server settings; never commit it; template: `.env.example`)
+Settings live in **two places only**: **`application.properties`** in this folder (server settings and secrets; never
+commit it; template `application.properties.example`) and the **`app_config`** table in MySQL (app settings).
+Environment variables with the same names still override a line in the file.
+
+The file is grouped by category, each starting with a header line `# ===== [Name] =====`: Server, Database, OpenAI,
+Accounts & security, Logging, Speech: AWS, Speech: ElevenLabs, Speech: Cartesia, Email (SMTP), WhatsApp, SMS,
+Calendar sign-in, Other (`util/ConfigFile.java`). New keys added from the app go to the end of their category.
+
+**Old files:** on the first start, if `application.properties` is missing and an old `.env` and/or `keys.env` is here,
+`SmartAiApplication.main` → `ConfigFile.migrate` merges them into it (keys.env wins, as before) and renames them
+`.env.migrated-<time>` / `keys.env.migrated-<time>`. Key names did not change. Those files hold secrets: delete them once
+the new file works.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -43,25 +55,25 @@ Run it from this folder (or set `APP_HOME`): it reads `.env`, `config.json` and 
 | `BACKEND_PORT` | 8324 | API port |
 | `BACKEND_HOST` | 127.0.0.1 | Listen address. `127.0.0.1` = only voice_ai_web on this machine; `0.0.0.0` when voice_ai_web runs on another server (then allow only that server in the firewall) |
 | `TRUSTED_PROXIES` | — | Addresses of voice_ai_web servers on other machines, comma separated, so the caller's real IP (X-Forwarded-For) is used in logs and the sign-in lockout |
+| `SUPERADMIN_USERNAME` / `SUPERADMIN_PASSWORD` | — | Creates or promotes the SuperAdmin on start (see below) |
+| `CALENDAR_TOKEN_KEY` | made on first start | Encrypts connected calendar tokens; written into this file automatically. Keep it |
 | `LOG_LEVEL` / `SQL_LOG` | DEBUG / DEBUG | `INFO` for less detail / no SQL lines |
 | `LOG_DIR` | logs | Log folder |
 | `OPENAI_MODEL`, `OPENAI_TTS_MODEL`, `OPENAI_REASONING_EFFORT` | — | Override the models set in the admin dashboard |
-| `APP_HOME` | `.` | Folder holding `config.json` and `data/` |
+| `APP_HOME` | `.` | Folder holding `application.properties` and `data/` (environment variable) |
+| `aws.*`, `elevenlabs.*`, `cartesia.*`, `spring.mail.*` + `mail.from`, `whatsapp.*`, `sms.*`, `calendar.*` | — | Speech providers, email, WhatsApp gateway, Flash SMS (planned), calendar sign-in. An empty key leaves that provider off |
 
-**`keys.env`** (optional, never commit; template `keys.env.example`): keys for the planned providers and channels:
-ElevenLabs (STT + TTS), AWS Transcribe + Polly, Cartesia (TTS), WhatsApp Cloud API, SMTP email, Flash SMS gateway.
-Spring property names (`aws.access-key`, `elevenlabs.api-key`, `cartesia.api-key`, `spring.mail.*`, `whatsapp.*`,
-`sms.*`), read after `.env`; an empty key leaves that provider off.
-
-**`config.json`** seeds the app settings (`app_config` table) on the **first** start only: branding, agent defaults,
-models, speech-to-text, conversation timing, history, calendar, emergency, auth. After that, change them in the admin
-dashboard (App settings) or with `PUT /api/admin/config/<section>`. Bottom layer: `src/main/resources/defaults.json`.
+**`app_config`** (MySQL) holds the app settings: branding, agent defaults, models, speech-to-text, conversation timing,
+history, calendar, emergency, auth. It is filled from `src/main/resources/defaults.json` (inside the jar) on the
+**first** start only (defaults: agent name Riya, voice cedar, calendar on, emergency off). After that, change it in the
+admin dashboard (App settings), SuperAdmin → 🗄 Server, or with `PUT /api/admin/config/<section>`. There is no
+`config.json` any more.
 
 ## SuperAdmin (role 0)
 
 Roles: **0 SuperAdmin** · 1 admin · 2 user. The SuperAdmin is created on the server only, never from the browser:
 
-1. In `voice_ai_backend/.env` add two lines (any username; the password needs at least 6 characters):
+1. In `voice_ai_backend/application.properties` (category Accounts & security) add two lines (any username; the password needs at least 6 characters):
    ```
    SUPERADMIN_USERNAME=superadmin
    SUPERADMIN_PASSWORD=<a temporary password>
@@ -70,9 +82,14 @@ Roles: **0 SuperAdmin** · 1 admin · 2 user. The SuperAdmin is created on the s
 2. Restart the backend (`./run.sh`, or `./runScript.sh` from the project folder). `logs/backend.log` says
    `SuperAdmin: created SuperAdmin superadmin` (or `promoted …`).
 3. Sign in at `/login.html` with that username and password. You're asked to set your own password; do it.
-4. **Delete the `SUPERADMIN_PASSWORD` line from `.env`** (the username line can stay; it does nothing once the account exists).
+4. **Delete the `SUPERADMIN_PASSWORD` line from `application.properties`** (the username line can stay; it does nothing once the account exists).
 
 Alternative with SQL (an existing account): `UPDATE users SET role_id = 0, permissions = NULL WHERE username = 'admin';`
+The SuperAdmin is an ordinary row in `users` with `role_id = 0`.
+
+**Password set by hand in the database:** type a plain password into `users.password_hash` (optionally as `plain:<password>`);
+it works at the next sign-in and is then stored hashed (`AuthService.verifyPassword` / `login`). Passwords are never kept as plain
+text. The same happens when the SuperAdmin edits `password_hash` in the 🗃 Database console (it is hashed on save).
 
 What only the SuperAdmin can do (admin dashboard → **🛡 Admins** and **🗄 Server**, plus **🔄 Restart backend** in the header and in the
 main page's user menu):
@@ -80,10 +97,19 @@ main page's user menu):
 - create admins, edit or delete them, and choose per admin the **dashboard sections** they can open and the **app features** they
   (and, at most, their users) get;
 - see every admin with the users they created (`users.created_by`);
-- edit `.env` and `keys.env` (secrets are never sent to the browser: they show as •••• and change only when a new value is typed;
-  each save keeps the old file in `config-backups/`, gitignored) and every `app_config` section as JSON;
+- **🗄 Server** page, tabs **⚙️ Settings**, **📜 Live logs**, **🗃 Database**, with buttons **🔄 Restart web app** and **🔄 Restart backend**:
+  - ⚙️ Settings: both `application.properties` files (backend and web app) by category. Secrets are never sent to the browser:
+    they show as •••• and change only when a new value is typed. Each save keeps the old file in `config-backups/` (gitignored).
+    Every `app_config` section as JSON (applies at once). File changes need a restart.
+  - 📜 Live logs: backend `backend.log`, `error.log`, `restart.log` and web app `web.log`, `error.log`, `restart.log`, followed live
+    (filter, WARN/ERROR only, pause). The viewer's own polls are not logged (`web/QuietFilter`, `?quiet=logs`).
+  - 🗃 Database: tables, browse / search / sort / edit / add / delete rows (by primary key), and one SQL statement at a time
+    (reads show up to 500 rows). DROP, TRUNCATE, ALTER, RENAME, GRANT, REVOKE, MySQL user changes and UPDATE/DELETE without WHERE
+    answer 409 `needsConfirm` until sent again with `confirm: true`. `users.password_hash` typed there is hashed.
 - restart the backend: `POST /api/super/restart` starts `./run.sh` in the background, which stops this copy and starts a new one
-  (output in `logs/restart.log`). The web app keeps running.
+  (output in `logs/restart.log`). The web app keeps running. The web app restarts the same way (`POST web-admin/restart`).
+- Activity log entries: `server.config`, `server.restart`, `db.update`, `db.insert`, `db.delete`, `db.sql` (values and quoted text
+  are not logged).
 
 Admins create users (not admins) and choose which app features each user sees, never more than they have themselves. Enforced on
 the server: dashboard sections (`ApiFilter`), creating/deleting agents, WhatsApp sending; the rest is hidden in the page.
@@ -108,7 +134,19 @@ Files rotate daily into `logs/archive/`. Full guide with all tables and ready SQ
 
 `GET /api/dashboard?days=7|30|90&agent=all|<id>&tz=<minutes east of UTC>` = the user's 📊 Dashboard in one request (DashboardController).
 
-The SuperAdmin is hidden from admins (lists, totals, created by, activity, sign-ins, API stats, template counts; by id → 404 "User not found", `/api/super/*` → 404). SuperAdmin only: `GET/PUT /api/super/server-config` (.env / keys.env, secrets masked) · `POST /api/super/restart`.
+The SuperAdmin is hidden from admins (lists, totals, created by, activity, sign-ins, API stats, template counts; by id → 404 "User not found", `/api/super/*` → 404). SuperAdmin only (404 for everyone else):
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET / PUT | `/api/super/server-config` | `application.properties` by category, secrets masked / {changes:{KEY: value}, remove:[KEY]} (backup in `config-backups/`) |
+| GET | `/api/super/logs?file&from` | `backend.log`, `error.log` or `restart.log` from a byte offset (live viewer) |
+| POST | `/api/super/restart` | run `./run.sh` detached (`logs/restart.log`) |
+| GET | `/api/super/db/info`, `/api/super/db/tables` | database info / tables |
+| GET | `/api/super/db/table/{t}?page&size&q&sort&dir` | a page of rows |
+| PUT / POST / DELETE | `/api/super/db/table/{t}/row` | edit / add / delete a row (by primary key) |
+| POST | `/api/super/db/sql` | {sql, confirm}: one statement; reads ≤ 500 rows; risky ones → 409 `needsConfirm` until `confirm: true` |
+
+The web app has its own SuperAdmin routes (not here): `GET web-admin/logs`, `GET/PUT web-admin/config`, `POST web-admin/restart`.
 
 All routes are under `/api`, JSON in and out (errors are `{"error": "…"}`). Signed-in requests carry the HttpOnly cookie
 `tsa_session`; non-GET requests whose `Origin` host differs from `Host` are refused. The web app sends `X-Agent-Id`
@@ -129,7 +167,7 @@ All routes are under `/api`, JSON in and out (errors are `{"error": "…"}`). Si
 | POST / GET | `/api/tts`, `/api/tts/stream` | speech (mp3) / streamed speech |
 | POST | `/api/transcribe`, `/api/summary` | speech-to-text {text, provider} (optional provider) / call summary {summary, usage} |
 | GET | `/api/voices?provider&lang` | voices of a TTS provider: openai, aws (Polly), elevenlabs, cartesia |
-| POST | `/api/whatsapp/send` | {to, message}: send a typed WhatsApp message through the approved summary template (`whatsapp.text-*` in keys.env; `whatsapp.text-mode=text` = free text via `/sendTextWhatsApp`, delivered only within 24 hours of the person's last message); also saved in `calls` with channel `whatsapp` |
+| POST | `/api/whatsapp/send` | {to, message}: send a typed WhatsApp message through the approved summary template (`whatsapp.text-*` in application.properties; `whatsapp.text-mode=text` = free text via `/sendTextWhatsApp`, delivered only within 24 hours of the person's last message); also saved in `calls` with channel `whatsapp` |
 | POST | `/api/emergency/alert` | {label, keyword}: WhatsApp / email alert to that emergency contact |
 | GET | `/api/models` | OpenAI models {chat, stt, tts} (only admins pick models; `POST /api/settings` ignores them for users) |
 | GET/POST/DELETE | `/api/playbooks[/:id]` | the user's own playbooks |
@@ -154,7 +192,7 @@ Each agent picks its providers (agents.tts_provider / stt_provider). A provider 
 if a provider fails during a call, speech and transcription fall back to OpenAI so the call keeps going (WARN in the log).
 Messages are sent in the background after the call is saved. WhatsApp uses the Telemune gateway:
 `POST /sendWhatsApp {"to": "91…", "template": "ai_message_summary", "headerParam": "Conversation Summary", "params": [name, summary], "reply": "Thanks"}`
-(tested 2026-11-19; emergency alerts use the same call with `emergency_alert_new`, header "Emergency Alert", params [agent, alert]). The header and the values each template takes are settings in `keys.env` (`whatsapp.summary-header`,
+(tested 2026-11-19; emergency alerts use the same call with `emergency_alert_new`, header "Emergency Alert", params [agent, alert]). The header and the values each template takes are settings in `application.properties` (`whatsapp.summary-header`,
 `whatsapp.summary-params`, `whatsapp.emergency-*`). The summary goes as one line of up to ~700 characters.
 
 ## Voices
@@ -166,24 +204,25 @@ voice needs no change in voice_ai_web.
 ## Folder
 
 ```
-run.sh                 build + start            .env.example   settings template      config.json   first-start settings
+run.sh                 build + start            application.properties.example   settings template (copy to application.properties)
 pom.xml                Maven build (Java 21, Spring Boot 3.5.6)
 db/schema.sql          all tables (IF NOT EXISTS)   db/seed.sql   ready-made agent types + templates
-src/main/resources/    application.properties, defaults.json, logback-spring.xml
+src/main/resources/    application.properties (built-in defaults only), defaults.json (seeds app_config), logback-spring.xml
 src/main/java/com/telemune/smartai/
   Bootstrap.java · SmartAiApplication.java
   db/Db.java           schema + migrations + seed on start; SQL helpers (every statement logged)
-  web/                 ApiFilter (sign-in, origin check, request ids, api_logs), Ctx, ApiException, ErrorAdvice
+  web/                 ApiFilter (sign-in, origin check, request ids, api_logs), QuietFilter, Ctx, ApiException, ErrorAdvice
+  util/                ConfigFile (application.properties: categories, edit in place, migrate), SecretBox, J
   ai/                  OpenAiClient (chat, speech, transcription), Prompts (system prompt + reply tags)
   service/             Auth, Agent, Template, Playbook, Call, Calendar, Message, AppConfig, Log
-  api/                 Auth, Agent, Config, Voice, Data, Admin controllers
+  api/                 Auth, Agent, Config, Voice, Data, Admin, Super controllers
 Troubleshooting.md     logs, tracing a request, every table, ready SQL queries
-data/  logs/  target/  (not in git)
+data/  logs/  target/  config-backups/  application.properties  (not in git)
 ```
 
 ## Connected calendars
 
 Agents can check free time in, and book into, Google Calendar, Outlook / Microsoft 365 (OAuth; keys `calendar.google.*` and
-`calendar.microsoft.*` in keys.env) and CalDAV calendars (Yahoo, iCloud, Zoho, other; app password entered by each user).
-Tokens and passwords are encrypted with `CALENDAR_TOKEN_KEY` (.env, created on first start). Console steps, security notes and
+`calendar.microsoft.*` in application.properties) and CalDAV calendars (Yahoo, iCloud, Zoho, other; app password entered by each user).
+Tokens and passwords are encrypted with `CALENDAR_TOKEN_KEY` (application.properties, created on first start). Console steps, security notes and
 troubleshooting: [../docs/TelemuneSmartAi-Calendar-Setup.md](../docs/TelemuneSmartAi-Calendar-Setup.md).

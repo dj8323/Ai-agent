@@ -14,7 +14,7 @@ public class SmartAiApplication {
     // One settings file: turn an old .env + keys.env into application.properties before Spring reads it.
     String home = System.getenv().getOrDefault("APP_HOME", ".");
     String note = com.telemune.smartai.util.ConfigFile.migrate(java.nio.file.Path.of(home).toAbsolutePath().normalize());
-    if (note != null) System.out.println("[settings] " + note);
+    if (note != null) System.err.println("[settings] " + note); // run.sh keeps this in logs/error.log
     SpringApplication.run(SmartAiApplication.class, args);
   }
 }

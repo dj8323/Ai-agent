@@ -17,13 +17,18 @@ feature is added.
 
 **Verdict:** ready for use. The 4 skipped cases should be run once by the SuperAdmin before a production release (section 3.3).
 
+**Latest automated run (2 Dec 2026, run `1202063974c4`, with the SuperAdmin sign-in):** 71 cases, **69 passed, 0 failed,
+2 skipped** (AI-01, AI-02: cost OpenAI tokens). New since the first run: SUP-03 … SUP-06 (live logs, web app settings, database
+console, typed password re-hashed) and WEB-06 (relative addresses, so the app works under a folder).
+
 
 ## 2. Scope
 
-**In scope:** sign-in and sign-up, roles (SuperAdmin, admin, user) and their limits, agents and Agent studio (profile, voice &
+**In scope:** sign-in and sign-up (incl. a password typed straight into the database), roles (SuperAdmin, admin, user) and their limits, agents and Agent studio (profile, voice &
 AI, availability, tools), playbooks, calendar, emergency contacts, caller messages, conversations on every channel and call
 summaries (with recordings), 📊 Insights, privacy between accounts, the admin dashboard (users, access, agent types,
-settings, site theme, sign-ins, activity log), the SuperAdmin's server settings, the web app (pages, redirects, API proxy),
+settings, site theme, sign-ins, activity log), the SuperAdmin's 🗄 Server page (settings of both apps, live logs, database
+console), the web app (pages, relative redirects, running under a folder, API proxy),
 guides (tours), site themes, light/dark mode and phone layout.
 
 **Not run automatically (they cost money or reach real people):** a live web call with a microphone, AI replies, speech
@@ -36,7 +41,7 @@ the manual list (section 6) and need the owner's OK before they are run, because
 ### 3.1 Environment
 
 - Backend running (`cd voice_ai_backend && ./run.sh`, port 8324) and web app running (`cd voice_ai_web && ./run.sh`, port 8323), or both with `./runScript.sh`.
-- On the same server: Node 22+, the `mysql` command-line client, and `voice_ai_backend/.env` (MySQL settings). The script reads `.env` locally and never prints it.
+- On the same server: Node 22+, the `mysql` command-line client, and `voice_ai_backend/application.properties` (MySQL settings; an old `.env` is still read if it is there). The script reads it locally and never prints it.
 - Browser for the screen checks: Chrome or Edge.
 
 ### 3.2 Tester accounts and agents
@@ -59,7 +64,7 @@ node uat/run-uat.mjs                                  # all free tests; deletes 
 node uat/run-uat.mjs --keep                           # keep the testers for the screen checks (sign-ins printed once)
 UAT_PASSWORD='Your-Test-Pass-1!' node uat/run-uat.mjs --keep   # choose the testers' password yourself
 node uat/run-uat.mjs --cleanup <run>                  # remove the testers a --keep run left (or: --cleanup all)
-UAT_SUPER_USER=superadmin UAT_SUPER_PASS='…' node uat/run-uat.mjs   # also the SuperAdmin cases (SUP-01, SUP-02)
+UAT_SUPER_USER=superadmin UAT_SUPER_PASS='…' node uat/run-uat.mjs   # also the SuperAdmin cases (SUP-01 … SUP-06)
 node uat/run-uat.mjs --ai                             # also AI-01/AI-02 (one greeting + one short speech, a few tokens)
 UAT_BACKEND=http://10.0.0.5:8324 UAT_WEB=http://10.0.0.5:8323 node uat/run-uat.mjs   # another server
 ```
@@ -72,7 +77,7 @@ UAT_BACKEND=http://10.0.0.5:8324 UAT_WEB=http://10.0.0.5:8323 node uat/run-uat.m
 
 ## 4. Automated test cases and results
 
-Result of run `11201113b338` on 20 Nov 2026.
+Result of run `11201113b338` on 20 Nov 2026; the SuperAdmin cases and WEB-06 from run `1202063974c4` on 2 Dec 2026.
 
 | ID | Area | Test | Result 20 Nov 2026 | Notes |
 |---|---|---|---|---|
@@ -131,13 +136,18 @@ Result of run `11201113b338` on 20 Nov 2026.
 | ADM-11 | Admin dashboard | Site theme: change it, the public options follow, put it back | ✅ PASS | violet → rose → violet |
 | ADM-12 | Admin dashboard | Limit the admin's sections: others are refused | ✅ PASS |  |
 | ADM-13 | Admin dashboard | Delete a user: it can't sign in any more | ✅ PASS |  |
-| SUP-01 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | Server settings show, with secrets masked | ⏭ SKIP | no SuperAdmin sign-in given |
-| SUP-02 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | The SuperAdmin sees the admins | ⏭ SKIP | no SuperAdmin sign-in given |
+| SUP-01 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | Server settings show, with secrets masked | ✅ PASS | 2 Dec: 12 secrets masked (20 Nov: skipped, no sign-in) |
+| SUP-02 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | The SuperAdmin sees the admins | ✅ PASS | 2 Dec (20 Nov: skipped) |
+| SUP-03 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | Live logs: backend and web app, read from an offset | ✅ PASS | 2 Dec; other files refused (400) |
+| SUP-04 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | Web app settings by category; only the SuperAdmin | ✅ PASS | 2 Dec; admin, user and signed out get 404 |
+| SUP-05 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | Database: tables, a page of rows, and SQL | ✅ PASS | 2 Dec; DELETE without WHERE → 409, two statements → 400, admin → 404 |
+| SUP-06 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | A password typed into the database works once and is stored hashed | ✅ PASS | 2 Dec; both by the console and by hand in SQL |
 | WEB-01 | Web app (pages, files, proxy) | Signed out, the main page goes to the login page | ✅ PASS |  |
 | WEB-02 | Web app (pages, files, proxy) | Login page and the shared scripts load | ✅ PASS |  |
 | WEB-03 | Web app (pages, files, proxy) | The API works through the web app (same origin) | ✅ PASS |  |
 | WEB-04 | Web app (pages, files, proxy) | A user is sent away from the admin page | ✅ PASS |  |
 | WEB-05 | Web app (pages, files, proxy) | An admin opens the admin page | ✅ PASS |  |
+| WEB-06 | Web app (pages, files, proxy) | Redirects and sign-in answers are relative (works under a folder like /smart-ai/) | ✅ PASS | 2 Dec |
 | AI-01 | AI (only with --ai; costs a few OpenAI tokens) | Greeting text for an agent | ⏭ SKIP | run with --ai |
 | AI-02 | AI (only with --ai; costs a few OpenAI tokens) | Text to speech returns audio | ⏭ SKIP | run with --ai |
 | ACC-01 | Account | Change my password: the old one stops working | ✅ PASS |  |
@@ -207,7 +217,8 @@ These use paid services or reach real people, so they are run by hand, on purpos
 | MAN-06 | WhatsApp send | Send a test message to the owner's own number | Accepted by the gateway; record in Call summaries |
 | MAN-07 | Summary by WhatsApp / email | Switch on in Tools, make a short call | Summary arrives on the owner's phone / mailbox |
 | MAN-08 | Emergency | Say a keyword during a call | Banner with the contact; WhatsApp/email alert once |
-| MAN-09 | SuperAdmin restart | 🔄 Restart backend | Back in 10–20 s; the page waits and reloads |
+| MAN-09 | SuperAdmin restart | 🔄 Restart backend, then 🔄 Restart web app (🗄 Server) | Back in 10–20 s; the page waits and reloads; output in each app's `logs/restart.log` |
+| MAN-15 | Under a folder | Behind the live proxy at `https://tryai.telemune.com/smart-ai/` (folder stripped; or `web.base-path=/smart-ai` if kept): sign in, open Conversations, Agent studio, admin, connect a calendar | Every page, API call and redirect stays inside `/smart-ai/` |
 | MAN-10 | HTTPS from another computer | Open `https://<server-ip>:8443` | Certificate warning once, then the mic works |
 | MAN-11 | Google Calendar | SuperAdmin adds Google keys (Calendar Setup guide); a user connects with Sign in with Google; in a call, ask for a busy time, then a free one | Busy time refused with free options; free time booked and visible in Google Calendar |
 | MAN-12 | Outlook / Microsoft 365 | Same with the Microsoft keys and an Outlook.com or work account | Same, visible in Outlook |

@@ -41,7 +41,7 @@ Google needs an "OAuth client" for the app. It takes about 10 minutes.
      - `http://localhost:8323/api/calendar-oauth/google/callback` (on the server itself)
      - `https://smartai.yourcompany.com/api/calendar-oauth/google/callback` (your real address)
    - Create, then copy the **Client ID** and **Client secret**.
-6. Put them in `voice_ai_backend/keys.env` (SuperAdmin → 🗄 Server, or edit the file) and restart the backend:
+6. Put them in `voice_ai_backend/application.properties`, category **Calendar sign-in** (SuperAdmin → 🗄 Server → ⚙️ Settings, or edit the file) and restart the backend:
 
 ```properties
 calendar.google.client-id=1234567890-abc.apps.googleusercontent.com
@@ -56,7 +56,7 @@ calendar.oauth.redirect-base=https://smartai.yourcompany.com
 ### Reusing the older voiceAi project's apps (Telemune, 20 Nov 2026)
 
 The same Google OAuth client (`20377242979-78v4…apps.googleusercontent.com`) and Entra app (`0cca26b2-…`) are used, and their IDs and
-secrets are in `keys.env`. The old project's key names (`google.oauth.client-id/-secret`, `outlook.oauth.client-id/-secret/-tenant`) are
+secrets are in `voice_ai_backend/application.properties`. The old project's key names (`google.oauth.client-id/-secret`, `outlook.oauth.client-id/-secret/-tenant`) are
 read too. Each app only needs this app's return addresses **added** next to the old ones (the old ones stay):
 
 | Console | Add this redirect URI |
@@ -68,31 +68,33 @@ Tested on 20 Nov 2026 before adding them: Google answered `redirect_uri_mismatch
 which means both apps and the keys are accepted and only the addresses are missing. The Entra app is registered for personal accounts
 (`calendar.microsoft.tenant=consumers`: Outlook.com, Hotmail, Live); for work Microsoft 365 accounts its supported account types must be
 changed to "any organizational directory and personal accounts" and the tenant set to `common`. When this app runs under a path on the
-public server (like the old `/televoiceAi/`), set `calendar.oauth.redirect-base=https://tryai.telemune.com/<path>` and register that.
+public server (like `/smart-ai/`), the page sends its own folder address, so the return address is
+`https://tryai.telemune.com/<path>/api/calendar-oauth/<provider>/callback`; register that, or set
+`calendar.oauth.redirect-base=https://tryai.telemune.com/<path>` to fix it.
 
 ### Return address: this computer now, the live server later
 
 Google only sends people back to addresses registered for the client. The shared Telemune client already has two, so this
-app borrows them through settings in `voice_ai_backend/keys.env` (no console change needed):
+app borrows them through settings in `voice_ai_backend/application.properties` (no console change needed):
 
 | Where | Setting | How the sign-in comes back |
 |---|---|---|
-| **This computer (now)** | `calendar.google.redirect-uri=https://localhost:8080/voiceAi/voiceApi/calendar/oauth2/callback` | Google → `https://localhost:8080/…` → the web app's **sign-in bridge** (`voice_ai_web/config.json` → `oauthBridge`, port 8080) → `http://localhost:8323/api/calendar-oauth/google/callback` → the backend saves the connection → back to the calendar window |
+| **This computer (now)** | `calendar.google.redirect-uri=https://localhost:8080/voiceAi/voiceApi/calendar/oauth2/callback` | Google → `https://localhost:8080/…` → the web app's **sign-in bridge** (`calendar.bridge.*` in `voice_ai_web/application.properties`, port 8080) → `http://localhost:8323/api/calendar-oauth/google/callback` → the backend saves the connection → back to the calendar window |
 | **Live server (later)** | `calendar.google.redirect-uri=https://tryai.telemune.com/televoiceAi/voiceApi/calendar/oauth2/callback` | Google → the live address → one routing rule on the live server sends sign-ins whose `state` starts with `tsa-` to this app; all others still go to the old project |
 
 Exact working (this computer):
 1. You click **Sign in with Google**. The backend makes a one-time `state` starting with `tsa-` and a PKCE key, and opens Google with the return address above.
 2. You sign in and allow calendar access. Google sends your browser to `https://localhost:8080/voiceAi/voiceApi/calendar/oauth2/callback?code=…&state=tsa-…`.
 3. The bridge (only listening on this computer) answers with a redirect to `http://localhost:8323/api/calendar-oauth/google/callback?code=…&state=…`.
-4. The backend checks the `state` (yours, under 10 minutes, used once), swaps the code for tokens with the same return address and the PKCE key, reads your email, stores the tokens encrypted, and sends you back to `http://localhost:8323/?cal=connected#agents/calendar`.
+4. The backend checks the `state` (yours, under 10 minutes, used once), swaps the code for tokens with the same return address and the PKCE key, reads your email, stores the tokens encrypted, and sends you back to the app's page folder (`http://localhost:8323/?cal=connected#agents/calendar`; the address is relative, so under a folder like `/smart-ai/` you land there).
 5. The window shows **✅ Connected · Google Calendar**. From then on the agent checks and books in that calendar.
 
 Limits: works only in a browser on the computer that runs the app (localhost); the first visit shows a certificate warning for
-`https://localhost:8080` (Advanced → Proceed); port 8080 must be free (`OAUTH_BRIDGE=off` in `voice_ai_web/.env` turns the bridge off);
+`https://localhost:8080` (Advanced → Proceed); port 8080 must be free (`calendar.bridge.enabled=false` in `voice_ai_web/application.properties`, or `OAUTH_BRIDGE=off`, turns the bridge off);
 the Google account must be a test user while the Google app is in Testing.
 
-Going live: switch the two `calendar.google.redirect-uri` lines in keys.env (the live one is already there, commented out), remove
-`oauthBridge` from the live web config, restart, and add this rule on the live server (nginx; ask for other servers):
+Going live: switch the two `calendar.google.redirect-uri` lines in the backend's `application.properties` (the live one is in the
+example file, commented out), set `calendar.bridge.enabled=false` in the live web app's `application.properties`, restart, and add this rule on the live server (nginx; ask for other servers):
 
 ```nginx
 location = /televoiceAi/voiceApi/calendar/oauth2/callback {
@@ -113,7 +115,7 @@ that started it), `calendar.microsoft.redirect-uri` (same idea for Outlook). Old
 4. Copy the **Application (client) ID** from Overview.
 5. **Certificates & secrets → New client secret** → 24 months → copy the **Value**; it is shown only once.
 6. **API permissions → Add a permission → Microsoft Graph → Delegated**: `Calendars.ReadWrite`, `User.Read`, `offline_access`, `openid`, `email` → Add. In a company tenant an admin may need to press **Grant admin consent**.
-7. `voice_ai_backend/keys.env`, then restart the backend:
+7. `voice_ai_backend/application.properties` (category Calendar sign-in), then restart the backend:
 
 ```properties
 calendar.microsoft.client-id=00000000-0000-0000-0000-000000000000
@@ -143,14 +145,14 @@ The app finds the first calendar for events at that address and books into it.
 | Google Calendar | Google (the caller is added as a guest, `sendUpdates=all`) |
 | Outlook / Microsoft 365 | Outlook (the caller is an attendee) |
 | iCloud | Apple's calendar server |
-| Yahoo, Zoho, other CalDAV, or no linked calendar | The app emails an invitation file (invite.ics) from the email account in keys.env (`spring.mail.*`) |
+| Yahoo, Zoho, other CalDAV, or no linked calendar | The app emails an invitation file (invite.ics) from the email account in the backend's `application.properties` (`spring.mail.*`) |
 
 If the caller doesn't want to give an email, the meeting is booked without an invitation. An email that doesn't look valid is ignored and the chip says so.
 
 ## 5. Security
 
 - Google/Microsoft tokens and CalDAV app passwords are stored **encrypted** (AES-256-GCM) in MySQL table `calendar_accounts`. They never reach the browser and are never written to logs.
-- The encryption key is `CALENDAR_TOKEN_KEY` in `voice_ai_backend/.env`. It is created automatically on the first start. Back it up with `.env`: without it, every connected calendar must be connected again.
+- The encryption key is `CALENDAR_TOKEN_KEY` in `voice_ai_backend/application.properties` (category Accounts & security). It is created and written there automatically on the first start. Back it up with that file: without it, every connected calendar must be connected again.
 - Sign-in uses PKCE and a one-time `state`. The return link works once, only for the person who started it, and only within 10 minutes.
 - Only the owner can connect or disconnect their agent's calendar. An admin viewing a user can't. Disconnecting removes the stored tokens; already booked meetings stay.
 - Admins can switch the calendar off per user (✏️ Edit → access → Calendar).
@@ -159,7 +161,7 @@ If the caller doesn't want to give an email, the meeting is booked without an in
 
 | What you see | Why | Fix |
 |---|---|---|
-| "Google sign-in isn't set up on this server yet" | No client ID/secret in keys.env | Section 2 or 3, then restart the backend |
+| "Google sign-in isn't set up on this server yet" | No client ID/secret in the backend's `application.properties` | Section 2 or 3, then restart the backend |
 | Google: `redirect_uri_mismatch` | The address the app sent isn't in the OAuth client's list | Add `<address you use>/api/calendar-oauth/google/callback` exactly, or set `calendar.oauth.redirect-base` |
 | Google: "Access blocked / app not verified" | Consent screen in Testing and the account isn't a test user | Add the account as a test user, or publish and verify the app |
 | Microsoft: `AADSTS50011` | Redirect URI mismatch | Add the exact URI under Authentication |

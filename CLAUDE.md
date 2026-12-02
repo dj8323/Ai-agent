@@ -12,21 +12,45 @@ Split on 2026-11-19 into two self-contained apps (own settings, run script, logs
 
 | App | Folder | Port | What it does |
 |---|---|---|---|
-| **Backend** | `voice_ai_backend/` | `BACKEND_PORT` (8324), `BACKEND_HOST` (127.0.0.1) | Spring Boot 3.5 (Java 21+, Maven). Every `/api` route, MySQL, OpenAI. Own `.env`, `config.json`, `db/`, `data/`, `logs/`, `run.sh`, `README.md`, `Troubleshooting.md` |
-| **Web** | `voice_ai_web/` | `port` (8323) / `httpsPort` (8443) in its `config.json` | Node 22+, no dependencies. Serves `voice_ai_web/public/` and forwards `/api/*` to `backendUrl` (same origin, so cookies and SSE just work). Own `config.json`, optional `.env`, `certs/`, `logs/`, `run.sh`, `README.md` |
+| **Backend** | `voice_ai_backend/` | `BACKEND_PORT` (8324), `BACKEND_HOST` (127.0.0.1) | Spring Boot 3.5 (Java 21+, Maven). Every `/api` route, MySQL, OpenAI. Own `application.properties`, `db/`, `data/`, `logs/`, `run.sh`, `README.md`, `Troubleshooting.md` |
+| **Web** | `voice_ai_web/` | `web.port` (8323) / `web.https-port` (8443) in its `application.properties` | Node 22+, no dependencies. Serves `voice_ai_web/public/` and forwards `/api/*` to `backend.url` (same origin, so cookies and SSE just work). Own `application.properties` (`config.js`), `certs/`, `logs/`, `run.sh`, `README.md` |
 
 - Root keeps only `runScript.sh` (starts both: backend `run.sh` in the background, then web `run.sh`), `README.md`,
   `CLAUDE.md`, `docs/` (product guide) and `backups/`. Each app's `run.sh` works on its own from its folder.
-- Separate servers: web `backendUrl` → backend address; backend `.env` `BACKEND_HOST=0.0.0.0` + `TRUSTED_PROXIES=<web IP>`
+- Separate servers: web `backend.url` → backend address; backend `BACKEND_HOST=0.0.0.0` + `TRUSTED_PROXIES=<web IP>`
   (X-Forwarded-For trusted only from loopback and those).
-- The browser only talks to the web app. Signed-out visits to `/`, `/index.html`, `/admin.html` → `/login.html`
+- The browser only talks to the web app. Signed-out visits to `/`, `/index.html`, `/admin.html` → `login.html`
   (the frontend asks the backend `/api/me`); `/admin.html` is admins only; `/api/*` returns 401 when signed out.
 - The old single Node server (`server.js`, `auth.js`, …) was replaced on 2026-11-18; it is in git history
   (commit `1bc7bec` and earlier).
 
+## Settings: two places only (2026-12-02)
+
+- Each app's **`application.properties`** (gitignored; template `application.properties.example`) and the MySQL **`app_config`** table.
+  Environment variables with the same names still win. `.env`, `keys.env` and both `config.json` files are gone.
+- **Backend** `voice_ai_backend/application.properties` (Spring Boot reads it from the working dir; the one in `src/main/resources`
+  holds only built-in defaults): grouped by `# ===== [Name] =====` headers: Server, Database, OpenAI, Accounts & security, Logging,
+  Speech: AWS, Speech: ElevenLabs, Speech: Cartesia, Email (SMTP), WhatsApp, SMS, Calendar sign-in, Other (`util/ConfigFile.java`:
+  `CATEGORIES`, `update()` edits in place + backup, `secret()` masks). Key names unchanged (OPENAI_API_KEY, MYSQL_*, BACKEND_PORT,
+  aws.*, calendar.*, whatsapp.*, …). First start: no application.properties but an old `.env`/`keys.env` → `SmartAiApplication.main`
+  → `ConfigFile.migrate` merges them (keys.env wins) and renames them `*.migrated-<time>` (they hold secrets; never read/print them).
+  `CALENDAR_TOKEN_KEY` is auto-written into it (`SecretBox`). run.sh copies the example when no settings file exists.
+  app_config is seeded from `defaults.json` only (agent.defaultName Riya, defaultVoice cedar, calendar.enabled true, emergency.enabled false).
+- **Web** `voice_ai_web/application.properties` (`config.js`; CLI `node config.js get <key>`, `migrate`): `web.port`, `web.base-path`,
+  `backend.url`, `web.https`, `web.https-port`, `web.https-cert`, `web.https-key`, `web.log-dir`, `calendar.bridge.enabled/port/google/microsoft`.
+  Old `config.json` + `.env` migrated the same way. Env wins: PORT, HTTPS_PORT, BACKEND_URL, BASE_PATH, HTTPS, HTTPS_CERT, HTTPS_KEY,
+  LOG_DIR, OAUTH_BRIDGE (`off`), OAUTH_BRIDGE_PORT.
+
+## Deployment under a folder
+
+All page addresses are relative (`fetch("api/…")`, `"login.html"`, `"admin.html"`, `"./"`); server.js redirects are relative; the backend
+login/signup `next` is `admin.html` / `./`; the calendar sign-in sends the page folder as `origin` and returns relative to it. So the app runs
+at `/` or under e.g. `https://tryai.telemune.com/smart-ai/` with no edits when the proxy strips the folder; if the proxy keeps it, set
+`web.base-path=/smart-ai`. Never add an absolute `/api`, `/login.html` or `/admin.html` in the pages (UAT WEB-06 checks this).
+
 ## Storage = MySQL
 
-- Everything lives in MySQL, database **`ai-agent`** (connection in `voice_ai_backend/.env`: `MYSQL_HOST/PORT/USER/PASSWORD/DATABASE`).
+- Everything lives in MySQL, database **`ai-agent`** (connection in `voice_ai_backend/application.properties`: `MYSQL_HOST/PORT/USER/PASSWORD/DATABASE`).
   `voice_ai_backend/db/schema.sql` = all tables (IF NOT EXISTS); `db/seed.sql` = ready-made agent types + templates (INSERT IGNORE, so
   admin edits are kept). Both are copied into the backend jar and run on every backend start (`db/Db.java`), which
   also adds missing columns to old tables (`Db.migrate()`). Connections use UTC: every DATETIME is UTC.
@@ -40,11 +64,16 @@ Split on 2026-11-19 into two self-contained apps (own settings, run script, logs
 
 ## Accounts & roles
 
-- **SuperAdmin (role 0, 2026-11-20)**: made on the server only: `SUPERADMIN_USERNAME` + `SUPERADMIN_PASSWORD` in backend `.env` →
+- **SuperAdmin (role 0, 2026-11-20)**: made on the server only: `SUPERADMIN_USERNAME` + `SUPERADMIN_PASSWORD` in backend `application.properties` →
   `Bootstrap` → `AuthService.ensureSuperAdmin` (creates it, must change password; or promotes an existing username). Steps in
   `voice_ai_backend/README.md` → SuperAdmin. Only it: creates/edits/deletes admins, sets `users.permissions` for admins
-  ({admin:[sections], app:{feature:bool}}), `/api/super/server-config` (.env/keys.env, secrets masked, backups in `config-backups/`),
-  `/api/super/restart` (runs `./run.sh` detached; `logs/restart.log`). **Hidden from admins** (2026-11-20): `AuthService.superIds/superNames/visibleTo` filter it out of
+  ({admin:[sections], app:{feature:bool}}), and the **🗄 Server** page (`#server` in admin.html/admin.js; tabs ⚙️ Settings / 📜 Live logs /
+  🗃 Database; buttons Restart web app / Restart backend): both application.properties by category (secrets masked, backups in each app's
+  `config-backups/`) + app_config JSON editors; live logs (backend backend.log/error.log/restart.log, web web.log/error.log/restart.log;
+  the viewer's polls aren't logged: `web/QuietFilter`, ApiFilter `quiet`, `?quiet=logs`); database console (`api/SuperController`: one
+  statement, reads ≤ 500 rows, DROP/TRUNCATE/ALTER/RENAME/GRANT/REVOKE/user changes and UPDATE/DELETE without WHERE → 409 `needsConfirm`
+  until `confirm:true`; `users.password_hash` edited there is hashed). Restart = `./run.sh` detached, output in `logs/restart.log`.
+  Activity actions `server.config`, `server.restart`, `db.update/db.insert/db.delete/db.sql`. The SuperAdmin is a `users` row with role_id 0. **Hidden from admins** (2026-11-20): `AuthService.superIds/superNames/visibleTo` filter it out of
   /api/admin/overview, users/:id (404), logs, logins, apiStats, template agent counts, `?as=`, `createdBy` and /api/me; `/api/super/*` → 404 for others; no error message names it. `users.created_by` = who created the account.
   Admins create users only and set users' `permissions.app`, clipped to their own (`setPermissions`). `AuthService.effective(user)`
   → `/api/me` `access`; `ApiFilter.adminSectionAllowed` guards `/api/admin/*` per section; `AuthService.can()` guards agent
@@ -54,6 +83,8 @@ Split on 2026-11-19 into two self-contained apps (own settings, run script, logs
   (`LogService.listActivity`); the dashboard opens on 👤 User activity. Tutorials: `TOURS` items take `needs` / `needsAny`
   (features) and steps `feature`; `tourAllowed()` hides what an account can't use.
 
+- **Password typed into the DB:** a plain value in `users.password_hash` (optionally `plain:<pw>`) works at the next sign-in and is then
+  stored hashed (`AuthService.isPlainStored/verifyPassword/login`). Passwords are never stored in plain text.
 - `/login.html` → POST `/api/login` → HttpOnly `tsa_session` cookie (`app_config.auth.sessionHours`, or `rememberDays`
   with "Keep me signed in"). The sessions table stores only the SHA-256 of the token.
 - **Self sign-up**: "Create account" tab → POST `/api/signup` → role 2, signed in. **New accounts start with no agents**
@@ -97,22 +128,22 @@ cd voice_ai_web && ./run.sh       # web only (checks Node 22+, makes the HTTPS c
 
 - URL: http://localhost:8323. Ctrl+C stops both.
 - **HTTPS for other computers** (mic needs https off localhost): `voice_ai_web/server.js` also serves https on
-  `httpsPort` (8443) when `voice_ai_web/certs/server.crt` + `.key` exist (made by `scripts/make-cert.sh`, run by run.sh; it
+  `web.https-port` (8443) when `voice_ai_web/certs/server.crt` + `.key` exist (made by `scripts/make-cert.sh`, run by run.sh; it
   remakes them when the machine's IP changes). http://<IP>:8323 page GETs redirect there; localhost stays http. Over https
-  the proxy adds `x-forwarded-proto: https` and marks Set-Cookie `Secure`. `HTTPS=off` / `HTTPS_PORT` in voice_ai_web/.env. `certs/` is gitignored.
+  the proxy adds `x-forwarded-proto: https` and marks Set-Cookie `Secure`. `web.https=off` / `web.https-port` in voice_ai_web/application.properties. `certs/` is gitignored.
 - **Web logs** (`voice_ai_web/logs/`, written by server.js): `web.log` one line per request (http/https, method, path
-  without query, status, ms, IP, `[backend request id]`) and `error.log` (backend unreachable, 5xx, server errors).
+  without query, status, ms, IP, `[backend request id]`) and `error.log` (backend unreachable, 5xx, server errors), `restart.log` (restarts from 🗄 Server).
 - **Backend logs** (`voice_ai_backend/src/main/resources/logback-spring.xml`, times UTC, in `voice_ai_backend/logs/`): `backend.log`
   (everything: every request `← METHOD path status in N ms`, sign-ins, activity, OpenAI calls with timings/tokens, at
   DEBUG the caller words, replies and every SQL statement via logger `SQL`, hashes masked) and `logs/error.log` (WARN+,
   plus anything the JVM prints itself; `GET /api/me` 401 stays INFO). Line = time · level · [requestId] · [user] · [agentId]. The request id (MDC, set in `ApiFilter`) is also the
-  `X-Request-Id` header and `api_logs.request_id` / `activity_logs.request_id`. Levels: `LOG_LEVEL`, `SQL_LOG` in .env, or
+  `X-Request-Id` header and `api_logs.request_id` / `activity_logs.request_id`. Levels: `LOG_LEVEL`, `SQL_LOG` in application.properties, or
   live via admin `GET/PUT /api/admin/log-level`. Slow SQL > 500 ms and slow requests > 3 s → WARN. Rotated into
   `logs/archive/`. Troubleshooting guide with all tables and SQL queries: `voice_ai_backend/Troubleshooting.md`. New code: log
   actions at INFO, details at DEBUG, never log secrets or the OpenAI key.
 - Build only: `cd voice_ai_backend && mvn -q -DskipTests package` → `voice_ai_backend/target/smartai-backend.jar`
-  (run it from `voice_ai_backend/`: it reads `.env`, `config.json` and `data/` from the working directory; `APP_HOME`).
-- Needs `OPENAI_API_KEY` and `MYSQL_*` in `voice_ai_backend/.env` (copy `.env.example`). That `.env` is the only place for secrets.
+  (run it from `voice_ai_backend/`: it reads `application.properties` and `data/` from the working directory; `APP_HOME`).
+- Needs `OPENAI_API_KEY` and `MYSQL_*` in `voice_ai_backend/application.properties` (copy `application.properties.example`). That file is the only place for secrets.
 - Best in **Chrome or Edge** (live captions use the Web Speech API). The Claude desktop in-app browser blocks the mic.
 
 ## File map
@@ -125,38 +156,44 @@ docs/                  TelemuneSmartAi-Guide.md (+ PDF, images/). Keep it in ste
 
 voice_ai_backend/      ── backend team ──
   run.sh               Java check, build when src/pom/db changed, restart an older copy, start, wait for /api/health.
-  .env(.example)       Secrets + MySQL + BACKEND_PORT/HOST + TRUSTED_PROXIES + LOG_LEVEL/SQL_LOG.  .gitignore
-  keys.env(.example)   Keys for planned providers/channels (ElevenLabs, AWS, Cartesia, WhatsApp, SMTP, Flash SMS);
-                       imported after .env (application.properties); gitignored.
-  config.json          Seed for app_config on first start (no ports in it any more).
+  application.properties(.example)   ALL server settings + secrets by category (MySQL, port, OpenAI, SuperAdmin, logging,
+                       AWS/ElevenLabs/Cartesia, SMTP, WhatsApp, SMS, calendar). Gitignored (not the example).  .gitignore
+  config-backups/      Copies of application.properties kept by 🗄 Server saves (gitignored).
   README.md            Requirements, config, logs, API.   Troubleshooting.md  logs, tracing, every table, SQL queries.
   db/schema.sql        All tables.     db/seed.sql   Agent types + templates (copied into the jar by pom.xml).
   pom.xml              Spring Boot 3.5.6, Java 21, starter-web + starter-jdbc, mysql-connector-j, bcprov (scrypt).
-  src/main/resources/application.properties   Ports, datasource (UTC), .env import, app.home.
-  src/main/resources/defaults.json            Default settings (bottom layer).   logback-spring.xml  logs.
+  src/main/resources/application.properties   Built-in defaults only: ports, datasource (UTC), app.home.
+  src/main/resources/defaults.json            Default settings (bottom layer; seeds app_config on first start).   logback-spring.xml  logs.
   src/main/java/com/telemune/smartai/
-    SmartAiApplication.java   main.        Bootstrap.java   seeds app_config, creates the first admin.
+    SmartAiApplication.java   main (runs ConfigFile.migrate first).   Bootstrap.java   seeds app_config, creates the first admin.
     db/Db.java                schema + migrations + seed on start; query/one/count/exec/tx helpers.
     web/ApiFilter.java        sign-in check, origin check, admin-only, ?as=, X-Agent-Id → Ctx, api_logs, request ids.
+    web/QuietFilter.java      logback turbo filter: keeps the live log viewer's polls out of the logs.
     web/Ctx.java · ApiException.java · ErrorAdvice.java (every error is JSON {error}).
     util/J.java               JSON/map helpers (rows are Map<String,Object>).
+    util/ConfigFile.java      application.properties: categories, read/sections, update in place (+ backup), migrate .env/keys.env.
+    util/SecretBox.java       AES-GCM for calendar secrets (CALENDAR_TOKEN_KEY).
     ai/OpenAiClient.java      HTTPS to OpenAI: chat (streamed + plain), speech, transcriptions, models.
     ai/Prompts.java           voices (10), emotions (20), languages (16), system prompt + tag protocol.
     service/                  AuthService, AgentService, TemplateService, PlaybookService, CallService,
                               CalendarService, MessageService, AppConfigService, LogService.
     api/                      AuthController, AgentController (+ /api/templates), ConfigController (config, settings,
                               models), VoiceController (chat SSE, tts, transcribe, summary), DataController (playbooks,
-                              calls, calendar, messages), AdminController.
+                              calls, calendar, messages), AdminController, SuperController (/api/super/*), DashboardController,
+                              CalendarAccountController.
   data/                Call recordings only. Never wipe it.   logs/  backend.log + error.log.   target/  (all gitignored)
 
 voice_ai_web/          ── frontend team ──
   run.sh               Node check, HTTPS cert, restart an older copy, warn if backend down, open Chrome, node server.js.
-  config.json          port, httpsPort, backendUrl.   .env(.example)  optional overrides, no secrets.   .gitignore
+  application.properties(.example)  web.port, web.base-path, backend.url, web.https*, web.log-dir, calendar.bridge.* (no secrets).
+  config.js            Reads/writes application.properties (categories), migrates config.json/.env; `node config.js get <key>`.
+  config-backups/      Copies kept by 🗄 Server saves.   .gitignore
   README.md            Requirements, config, HTTPS + trusting the cert, logs, folder.   package.json (no deps, npm run check)
-  server.js            Static files + /api proxy + page guard + https + web.log/error.log.
+  server.js            Static files + /api proxy + page guard (relative redirects, web.base-path) + https + logs + calendar bridge +
+                       SuperAdmin `web-admin/logs|config|restart` (404 for others).
   scripts/make-cert.sh self-signed HTTPS cert → certs/ (remade when the IP changes; --force).
   public/login.html    Sign in + Create account.
-  public/admin.html + admin.js   Pill menu (#overview #users #agents #usage #templates #settings #logins #activity, `route()`):
+  public/admin.html + admin.js   Pill menu (#overview #users #agents #usage #templates #settings #logins #activity; SuperAdmin #admins #server, `route()`):
                        grouped KPI tiles → `openKpi(key)` per-user table (#kpiDialog), users table + ✏️ `openEdit()`
                        (#editDialog), all-agents table, usage per user, 🧩 types & templates, ⚙️ settings, 🔐 sign-ins, 📜 log.
   public/index.html    Layout + CSS (light/dark tokens): top menu, Call view (call card + summary card,
@@ -212,6 +249,13 @@ voice_ai_web/          ── frontend team ──
 | GET | `/api/admin/templates` | admin: all types + templates (+ how many agents use each) |
 | POST / PUT | `/api/admin/types`, `/api/admin/types/:key` | admin: add / edit a type |
 | POST / PUT / DELETE | `/api/admin/templates[/:id]` | admin: add / edit / delete a template |
+| GET / PUT | `/api/super/server-config` | SuperAdmin (else 404): backend application.properties by category, secrets masked / {changes, remove} |
+| GET | `/api/super/logs?file&from` | SuperAdmin: backend.log, error.log, restart.log from a byte offset |
+| POST | `/api/super/restart` | SuperAdmin: `./run.sh` detached (`logs/restart.log`) |
+| GET | `/api/super/db/info`, `/db/tables`, `/db/table/{t}?page&size&q&sort&dir` | SuperAdmin: database info, tables, a page of rows |
+| PUT / POST / DELETE | `/api/super/db/table/{t}/row` | SuperAdmin: edit / add / delete a row by primary key |
+| POST | `/api/super/db/sql` | SuperAdmin: {sql, confirm}, one statement, reads ≤ 500 rows, risky → 409 needsConfirm |
+| GET / PUT, POST | `web-admin/logs?file&from`, `web-admin/config`, `web-admin/restart` | SuperAdmin, served by voice_ai_web itself (not the backend): web logs, web application.properties, restart |
 
 ## The reply tag protocol (important)
 
@@ -271,7 +315,7 @@ voice_ai_web/          ── frontend team ──
   "Name · time · ⏱ reply" (`renderTiming()` writes `.meta`; details in its title); no emotion chips on agent bubbles.
 - **Speech providers** (2026-11-19): STT `openai | elevenlabs | aws` (agents.stt_provider + stt_model), TTS
   `openai | aws | elevenlabs | cartesia` (agents.tts_provider + tts_model; voice = the provider's voice id, VARCHAR(64)).
-  Backend `ai/SpeechService` (HTTP to each; `providers()` = set-up flag from keys.env, models, supported base languages
+  Backend `ai/SpeechService` (HTTP to each; `providers()` = set-up flag from application.properties, models, supported base languages
   → `/api/config.providers`; `voices(provider, lang)` → GET `/api/voices`), `ai/Aws` (SigV4), `ai/AwsTranscribe`
   (Transcribe streaming over a pre-signed WebSocket, event-stream frames; the browser sends 16 kHz WAV: `toWav16k()`).
   `/api/tts`, `/api/tts/stream` take optional `provider`/`model`; any provider error falls back to OpenAI (header
@@ -281,14 +325,14 @@ voice_ai_web/          ── frontend team ──
   `fillSttModels/fillTtsModels`, `renderLangs()` (LANGS has 39 languages with speaker counts; only those both providers
   support, most spoken first), `renderVoices()`. Only OpenAI voices take emotion instructions.
 - **Connected calendar (2026-11-20):** `calendar_accounts` (one per agent; provider google | microsoft | caldav + label yahoo|icloud|zoho|other;
-  `secret` = AES-GCM via `util/SecretBox`, key `CALENDAR_TOKEN_KEY` in .env, auto-created). `service/CalendarSyncService` (OAuth with PKCE,
+  `secret` = AES-GCM via `util/SecretBox`, key `CALENDAR_TOKEN_KEY` in application.properties, auto-written). `service/CalendarSyncService` (OAuth with PKCE,
   token refresh, Google events list (busy) + insert (scope calendar.events only), Graph calendarView/events, CalDAV discovery/REPORT/PUT, `check()` = provider busy + app events +
-  availability plan → free or busy + 3 suggestions, `book()` re-checks), `api/CalendarAccountController`. Keys in keys.env
+  availability plan → free or busy + 3 suggestions, `book()` re-checks), `api/CalendarAccountController`. Keys in application.properties
   `calendar.google.*`, `calendar.microsoft.*` (tenant consumers; old names `google.oauth.*`/`outlook.oauth.*` also read), `calendar.oauth.redirect-base`. Agent flow: `<calendar-check:LOCAL|MIN>` (or `NOW` =
   `calendar.immediateMinutes`, per agent `agents.calendar_immediate_min`) → app `checkCalendarSlot` → hidden `[calendar check: FREE|BUSY …]`
   sent after the speech (`sendCalendarNote`, `state.calNote`) → confirm with the caller → `<calendar:…|EMAIL>`; invitation: Google `attendees` + `sendUpdates=all`, Outlook `attendees`, iCloud ATTENDEE (server sends), Yahoo/other/no calendar → app emails an .ics (`NotifyService.sendInvite`); `calendar_events.attendee_email` → POST /api/calendar {when} (201 / 409 + options →
   `[calendar booking failed: …]`). Return address: `calendar.google.redirect-uri` (exact; local = `https://localhost:8080/voiceAi/voiceApi/calendar/oauth2/callback` via the web
-  app's sign-in bridge `config.json oauthBridge` → `/api/calendar-oauth/<p>/callback`; live = the tryai address + a server rule for state
+  app's sign-in bridge `calendar.bridge.*` (web application.properties) → `/api/calendar-oauth/<p>/callback`; live = the tryai address + a server rule for state
   prefix `tsa-`), `calendar.oauth.return-url` (empty = the page that started it). Setup guide: `docs/TelemuneSmartAi-Calendar-Setup.md`.
 - **🧰 Tools tab** = Calendar + Emergency + Playbook + Call summaries (`TOOL_SECTIONS`; old `#agents/calendar|emergency|playbooks`
   links open Tools at that section). Emergency contacts: phone | whatsapp (banner opens wa.me) | email; WhatsApp/email
@@ -297,7 +341,7 @@ voice_ai_web/          ── frontend team ──
   them in the background (`NotifyService.callSummary`: Spring Mail via spring.mail.*, WhatsApp via the Telemune gateway
   `POST /sendWhatsApp {to: digits, template, headerParam, params[], reply}`; ai_message_summary = header "Conversation Summary",
   params [recipient (owner, else agent), brief (summary on one line)]; emergency_alert_new = header "Emergency Alert",
-  params [agent, alert (one line: keyword, agent, owner, time, contact)]; whatsapp.* in keys.env). All tested 2026-11-19. Flash SMS is shown but off (later). `/api/config.channels` says what's set up.
+  params [agent, alert (one line: keyword, agent, owner, time, contact)]; whatsapp.* in application.properties). All tested 2026-11-19. Flash SMS is shown but off (later). `/api/config.channels` says what's set up.
 - **Speaking speed:** `agents.speech_speed` (0.5–2.0; `agent.speechSpeed` in settings), set with the `#speedRange` bar beside
   ▶ Play `#previewBtn` (`.play-speed`) in Voice & AI; applied as `audio.playbackRate` (pitch kept) to every sentence and the preview.
 - **Models are admin-only** (2026-11-20): `.admin-only` (STT/TTS model, LLM) hidden unless `body.is-admin` (role 1).
@@ -382,15 +426,15 @@ voice_ai_web/          ── frontend team ──
   with counts from `stats.byChannel`, `state.histChannel` → `/api/calls?channel=`, `CHANNEL` map gives each row a `.ch-badge`;
   `openCall` shows a WhatsApp record as to/sent instead of call stats.
 
-## Settings reference (MySQL `app_config`; `voice_ai_backend/config.json` only seeds it)
+## Settings reference (MySQL `app_config`; `defaults.json` only seeds it)
 
-Edit in the admin dashboard, `PUT /api/admin/config/<section>`, or SQL. Per-agent values live in `agents`.
+Edit in the admin dashboard, SuperAdmin → 🗄 Server, `PUT /api/admin/config/<section>`, or SQL. Per-agent values live in `agents`.
 Sections/keys: `branding.*` (appName, tagline, footer, logo, favicon, theme.primary/secondary/tertiary) ·
 `agent.defaultName/defaultLanguage/defaultVoice/maxReplyWords/maxAgentsPerUser/defaultPlaybookId` ·
 `models.chat/tts/reasoningEffort/maxReplyTokens/maxSummaryTokens` · `speechToText.engine/model/vadThreshold/minSpeechMs/maxUtteranceSeconds` ·
 `conversation.responseDelayMs/hangupDelayMs/historyTurnsSentToModel` · `history.pageSize/maxRecordingMB` ·
 `calendar.enabled/defaultDurationMin` · `emergency.enabled/rules[]` · `auth.allowSignup/sessionHours/rememberDays`.
-Env overrides (backend .env): `OPENAI_MODEL`, `OPENAI_TTS_MODEL`, `OPENAI_REASONING_EFFORT`, `BACKEND_PORT`, `BACKEND_HOST`. Web: `PORT`, `HTTPS_PORT`, `BACKEND_URL` (voice_ai_web/.env or config.json).
+Overrides in backend application.properties (or env): `OPENAI_MODEL`, `OPENAI_TTS_MODEL`, `OPENAI_REASONING_EFFORT`, `BACKEND_PORT`, `BACKEND_HOST`. Web: see Settings above.
 New tunables: `defaults.json` (+ `publicConfig()` in AppConfigService if the browser needs it).
 
 ## Menu names (2026-11-20)
@@ -401,9 +445,10 @@ Shown names ≠ hash routes: 📊 Insights = `#dashboard`, 💬 Conversations = 
 ## Conventions & preferences (from the project owner)
 
 - **Git: commit the current state before every change, then commit the change** — everything must be recoverable.
-  Never commit any `.env`, `voice_ai_backend/data/`, `backups/`, `*/logs/`, `voice_ai_backend/target/`, `voice_ai_web/certs/`.
-- Keep the two apps separate: the web app never reads backend files (only `backendUrl`), the backend never serves pages.
-  A new setting goes in the app that uses it (its `.env.example`, `config.json` and README).
+  Never commit any `application.properties` (only the `.example`), `*.migrated-*`, `.env`, `config-backups/`, `voice_ai_backend/data/`, `backups/`, `*/logs/`, `voice_ai_backend/target/`, `voice_ai_web/certs/`.
+- Keep the two apps separate: the web app never reads backend files (only `backend.url`), the backend never serves pages.
+  A new setting goes in the app that uses it (its `application.properties.example` in the right category, and README),
+  or in app_config (`defaults.json`). No other settings files.
 - Settings and data go in MySQL. New tables/columns go in `db/schema.sql` (IF NOT EXISTS); for a new column on an
   existing table also add it to `Db.migrate()`. New ready-made types/templates go in `db/seed.sql`.
 - Backend = Spring Boot (JdbcTemplate, no JPA); frontend = plain HTML/CSS/JS, no framework, no build step, no npm deps.
@@ -414,7 +459,8 @@ Shown names ≠ hash routes: 📊 Insights = `#dashboard`, 💬 Conversations = 
 
 ## Testing tips
 
-- **UAT (2026-11-20):** `node uat/run-uat.mjs` = 61 API acceptance tests with its own tester accounts (`uat.*.<run>`, deleted at the
+- **UAT (2026-11-20, last run 2026-12-02: 69 passed, 0 failed, 2 skipped = AI):** `node uat/run-uat.mjs` = 71 API acceptance tests (MySQL settings read from
+  `voice_ai_backend/application.properties`; SUP-01…06 need `UAT_SUPER_USER/PASS`) with its own tester accounts (`uat.*.<run>`, deleted at the
   end; `--keep`, `--cleanup <run|all>`, `--ai`, `UAT_SUPER_USER/PASS`). Plan, screen checks, manual cases, known issues and
   sign-off: `docs/TelemuneSmartAi-UAT.md` (+ PDF). Reports in `uat/reports/` (gitignored). Add a case there for every new feature.
 

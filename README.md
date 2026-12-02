@@ -16,10 +16,10 @@ to different teams and deployed apart:
 | | voice_ai_backend | voice_ai_web |
 |---|---|---|
 | Start | `./run.sh` | `./run.sh` |
-| Settings | `.env` (secrets, MySQL, port, log levels; from `.env.example`) + `config.json` (first-start app settings) | `config.json` (`port`, `httpsPort`, `backendUrl`), optional `.env` |
+| Settings | `application.properties` (secrets, MySQL, port, logging, provider keys; from `application.properties.example`) | `application.properties` (`web.port`, `web.https-port`, `backend.url`, `web.base-path`, …; made on first start) |
 | Requirements | JDK 21+, Maven, MySQL 8, OpenAI key (`pom.xml`) | Node 22+, openssl (`package.json`, no dependencies) |
 | Logs | `logs/backend.log`, `logs/error.log` | `logs/web.log`, `logs/error.log` |
-| Runtime files (not in git) | `data/` (recordings), `logs/`, `target/`, `.env` | `certs/` (HTTPS), `logs/`, `.env` |
+| Runtime files (not in git) | `data/` (recordings), `logs/`, `target/`, `application.properties`, `config-backups/` | `certs/` (HTTPS), `logs/`, `application.properties`, `config-backups/` |
 | Docs | `README.md`, `Troubleshooting.md` (tables + SQL) | `README.md` (incl. HTTPS + trusting the certificate) |
 
 One request id links both logs: `web.log` ends each line with `[id]`, the same id as in `backend.log`.
@@ -34,15 +34,20 @@ NO_OPEN=1 ./runScript.sh  # without opening the browser
 ```
 
 Or each on its own, from its folder: `cd voice_ai_backend && ./run.sh`, `cd voice_ai_web && ./run.sh`.
-First time: `cp voice_ai_backend/.env.example voice_ai_backend/.env` and fill in `OPENAI_API_KEY` and the MySQL login.
+First time: `cp voice_ai_backend/application.properties.example voice_ai_backend/application.properties` and fill in
+`OPENAI_API_KEY` and the MySQL login (`run.sh` copies the example for you if the file is missing). An old `.env` / `keys.env`
+(backend) or `config.json` / `.env` (web) is moved into `application.properties` on the first start and renamed `*.migrated-<time>`.
 
 Open **http://localhost:8323**. From other computers use the https address the web app prints
 (e.g. `https://192.168.0.100:8443`): browsers allow the microphone only on https or localhost.
 Voice input needs **Chrome or Edge**.
 
-**Running them on different servers:** in voice_ai_web set `backendUrl` (config.json) to the backend's address; in
-voice_ai_backend's `.env` set `BACKEND_HOST=0.0.0.0` and `TRUSTED_PROXIES=<web server IP>`, and let only the web server
+**Running them on different servers:** in voice_ai_web set `backend.url` (its `application.properties`) to the backend's address; in
+voice_ai_backend's `application.properties` set `BACKEND_HOST=0.0.0.0` and `TRUSTED_PROXIES=<web server IP>`, and let only the web server
 reach port 8324.
+
+**Under a folder** (e.g. `https://tryai.telemune.com/smart-ai/`): every page address is relative, so it works with no edits
+when the proxy strips the folder. If the proxy keeps the folder, set `web.base-path=/smart-ai` in voice_ai_web.
 
 ## Sign in
 
@@ -121,8 +126,10 @@ the next reply uses the new setup.
 
 Shared settings (branding, theme, default models, speech-to-text sensitivity, reply wait time, hang-up delay, history
 page size, recording limit, sign-up and session length) live in the MySQL table `app_config`, one JSON document per
-section. `voice_ai_backend/config.json` only fills that table on first start; after that use Admin → App settings.
-Secrets (`OPENAI_API_KEY`, `MYSQL_*`) are only in `voice_ai_backend/.env`. See `CLAUDE.md` for every key.
+section, first filled from the backend's built-in `defaults.json`; after that use Admin → App settings.
+Server settings and secrets (`OPENAI_API_KEY`, `MYSQL_*`, provider keys) are only in `voice_ai_backend/application.properties`;
+the web app's in `voice_ai_web/application.properties`. Those two files and `app_config` are the only places for settings.
+Environment variables with the same names still win. The SuperAdmin can edit all of them in Admin → 🗄 Server. See `CLAUDE.md` for every key.
 
 ## Logs & troubleshooting
 
