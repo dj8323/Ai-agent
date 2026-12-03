@@ -85,6 +85,7 @@ public class AuthController {
     String username = c.user() == null ? "" : J.str(c.user().get("username"));
     String userId = c.user() == null ? null : (String) c.user().get("id");
     if (!c.ok()) {
+      if (c.status() == 422) throw new ApiException(422, c.error()); // not 6 digits: not a try
       if (c.user() != null) auth.note(username, userId, ctx.ip, ua, false, J.str(c.error(), 80).startsWith("That code is wrong") ? "wrong code" : J.str(c.error(), 80));
       logs.activity(ctx, "auth.otp_failed", username, J.map("reason", c.error()), userId, username);
       throw new ApiException(c.status(), c.error());

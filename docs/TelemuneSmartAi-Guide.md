@@ -159,7 +159,8 @@ Everyone must sign in, and each person sees only their own agents and calls; onl
 1. Enter username and password on the login page. Tick **Keep me signed in** to stay signed in for 30 days; otherwise the sign-in lasts 12 hours (both adjustable by the admin).
 2. **One-time code (OTP):** when a code channel is on (backend settings, category Sign-in & OTP), the page then asks for a 6-digit code.
    It is sent by WhatsApp to the account's mobile number (`otp_enabled_wp=1`), by email (`otp_enabled_mail=1`) or by SMS
-   (`otp_enabled_sms=1`, not built yet), valid for 5 minutes. Five wrong codes end it; **Send a new code** works after 30 seconds.
+   (`otp_enabled_sms=1`, not built yet), valid for 5 minutes. Codes are always 6 digits (numbers only). The code waiting for each
+   account can be read in the database, table `login_otps`, column `otp` (for support). Five wrong codes end it; **Send a new code** works after 30 seconds.
    In test mode (`test_otp_enabled=1`) nothing is sent and the code is `test_otp_pass` (123456). The sign-in finishes only after the right code.
 3. Admins go to the dashboard, users go to their agents.
 4. **Signed out when idle:** after `session_timeout_minutes` (5) without activity (mouse, keys, touch; a live call counts as activity), the page

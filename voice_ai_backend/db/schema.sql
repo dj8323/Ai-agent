@@ -54,12 +54,14 @@ CREATE TABLE IF NOT EXISTS sessions (
   CONSTRAINT fk_sessions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
--- One-time sign-in codes (OTP) waiting to be typed in. Only SHA-256 values are stored (challenge token, and token + code).
+-- One-time sign-in codes (OTP) waiting to be typed in: otp = the code itself (6 digits, readable on the owner's request, 2026-12-03);
+-- the challenge token is stored only as SHA-256 (token_hash), and code_hash = SHA-256 of token + code is what sign-in checks.
 -- otp_enabled_wp / _sms / _mail and test_otp_* in the backend application.properties decide how codes are sent.
 CREATE TABLE IF NOT EXISTS login_otps (
   token_hash   CHAR(64)     NOT NULL PRIMARY KEY,
   user_id      VARCHAR(16)  NOT NULL,
   code_hash    CHAR(64)     NOT NULL,
+  otp          CHAR(6)      NULL,                         -- the code itself (6 digits), e.g. for support to read out
   purpose      VARCHAR(10)  NOT NULL DEFAULT 'login',     -- login | signup
   remember     TINYINT(1)   NOT NULL DEFAULT 0,
   sent_to      VARCHAR(200) NOT NULL DEFAULT '',          -- masked, e.g. WhatsApp +91 ••••••4039

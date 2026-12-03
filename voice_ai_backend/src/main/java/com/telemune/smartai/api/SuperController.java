@@ -113,6 +113,8 @@ public class SuperController {
       if (changes.get(k).matches("(?s).*[\\r\\n].*")) throw ApiException.bad("Values can't contain line breaks (" + k + ").");
     }
     for (String k : remove) if (!KEY.matcher(k).matches()) throw ApiException.bad("Bad setting name: " + k);
+    if (changes.containsKey("test_otp_pass") && !com.telemune.smartai.service.SignInService.sixDigits(changes.get("test_otp_pass").trim()))
+      throw ApiException.bad("test_otp_pass must be 6 digits (numbers only).");
     ConfigFile.update(file(), changes, remove, home.resolve("config-backups"));
     List<String> names = new ArrayList<>(changes.keySet());
     remove.forEach(r -> names.add("-" + r));

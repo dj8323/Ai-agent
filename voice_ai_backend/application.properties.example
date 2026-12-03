@@ -48,7 +48,7 @@ CALENDAR_TOKEN_KEY=
 otp_enabled_wp=1
 otp_enabled_sms=0
 otp_enabled_mail=0
-# Test mode: no code is sent on any channel; this is the code. Switch it off (0) on a live server.
+# Test mode: no code is sent on any channel; test_otp_pass is the code (exactly 6 digits). Switch it off (0) on a live server.
 test_otp_enabled=1
 test_otp_pass=123456
 # How long a code stays valid, in minutes.

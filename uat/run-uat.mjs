@@ -513,7 +513,7 @@ async function main() {
     eq((await s.post("/api/signup", { ...base, countryCode: "999", msisdn: "9876543210" })).status, 400, "unknown country code");
     eq(sql(`SELECT COUNT(*) FROM users WHERE username = ${lit(base.username)}`), "0", "no account made");
   });
-  await test("OTP-03", "Password first, then the code: no session until the code is right", async () => {
+  await test("OTP-03", "Password first, then a 6-digit code (stored in login_otps.otp): no session until it is right", async () => {
     const o = (await new Session().get("/api/auth-options")).json;
     if (!o.signIn.otp) skip("no OTP channel is on");
     if (!o.signIn.otpTest && !process.env.UAT_OTP) skip("real codes only (set test_otp_enabled=1 or UAT_OTP)");
@@ -521,6 +521,11 @@ async function main() {
     const r = await s.post("/api/login", { username: D.userName, password: PASS });
     eq(r.status, 200, "password step"); eq(r.json.otp, true, "asks for a code"); eq(s.cookie, "", "no cookie yet");
     eq((await s.get("/api/me")).status, 401, "not signed in yet");
+    const plain = sql(`SELECT otp FROM login_otps WHERE user_id = ${lit(D.userId)}`);
+    ok(/^\d{6}$/.test(plain), "the code is stored as 6 digits in login_otps.otp");
+    if (o.signIn.otpTest) eq(plain, OTP_CODE, "test code stored");
+    eq((await s.post("/api/login/otp", { challenge: r.json.challenge, code: "12a456" })).status, 422, "letters refused");
+    eq((await s.post("/api/login/otp", { challenge: r.json.challenge, code: "12345" })).status, 422, "5 digits refused");
     const bad = await s.post("/api/login/otp", { challenge: r.json.challenge, code: "000000" === OTP_CODE ? "111111" : "000000" });
     eq(bad.status, 401, "wrong code"); ok(/tries left/.test(bad.json.error), "tries left shown");
     eq((await s.post("/api/login/otp/resend", { challenge: r.json.challenge })).status, 429, "resend too soon");

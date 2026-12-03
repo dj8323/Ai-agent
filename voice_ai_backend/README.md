@@ -89,7 +89,9 @@ Category **Sign-in & OTP** in `application.properties` (1 = on, 0 = off; restart
 
 Flow: POST `/api/login` {username, password} → with OTP on `{otp: true, challenge, sentTo[]}` and no cookie → POST `/api/login/otp`
 {challenge, code} → session cookie. POST `/api/login/otp/resend` {challenge} (after 30 s). Sign-up (POST `/api/signup`, now with
-`countryCode` + `msisdn`, required) answers the same way. Codes live in `login_otps` (SHA-256 only, 5 tries). Wrong codes count toward the
+`countryCode` + `msisdn`, required) answers the same way. Codes are always 6 digits (numbers only; anything else → 422, not counted as a try; `test_otp_pass` must be 6 digits too). They live in
+`login_otps`: `otp` = the code itself, readable for support (`SELECT u.username, o.otp, o.sent_to, o.expires_at FROM login_otps o JOIN users u ON u.id = o.user_id;`),
+`code_hash` = what sign-in checks; 5 tries; the row goes when the code is used, after 5 wrong tries or when a new code is sent. Wrong codes count toward the
 5-failures sign-in lock. If no channel could send (e.g. no mobile number on the account) sign-in answers 503 with the reason.
 `sessions.last_seen_at` is updated on requests (at most every 15 s). Code: `service/SignInService`, `NotifyService.sendOtpWhatsApp/sendOtpEmail`.
 

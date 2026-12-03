@@ -23,7 +23,7 @@ import java.util.Map;
  *   test_otp_enabled = 1: nothing is sent and test_otp_pass is the code (the channels are not checked);
  *   otp_valid_minutes (5), session_timeout_minutes (5: signed out after that long without activity, 0 = never),
  *   country_code_default (91: the country code picked first on every page).
- * Codes live in login_otps (SHA-256 only), 5 tries per code, a new code at most every 30 seconds.
+ * Codes are 6 digits. They live in login_otps (otp = the code, readable on the owner's request; code_hash is what is checked), 5 tries per code, a new code at most every 30 seconds.
  */
 @Service
 public class SignInService {
@@ -94,8 +94,16 @@ public class SignInService {
     }
   }
 
+  /** Codes are always 6 digits (000000–999999). */
+  public static boolean sixDigits(String c) { return c != null && c.matches("\\d{6}"); }
+
   private String newCode() {
-    if (testMode()) return prop("test_otp_pass", "123456");
+    if (testMode()) {
+      String t = prop("test_otp_pass", "123456");
+      if (sixDigits(t)) return t;
+      log.warn("test_otp_pass must be 6 digits; using 123456");
+      return "123456";
+    }
     return String.format("%06d", RNG.nextInt(1_000_000));
   }
 
@@ -148,8 +156,8 @@ public class SignInService {
     RNG.nextBytes(raw);
     String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
     db.exec("DELETE FROM login_otps WHERE expires_at < UTC_TIMESTAMP(3) OR user_id = ?", u.get("id")); // one waiting code per account
-    db.exec("INSERT INTO login_otps (token_hash, user_id, code_hash, purpose, remember, sent_to, ip, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        sha(token), u.get("id"), sha(token + ":" + code), purpose, remember ? 1 : 0, J.str(String.join(", ", sent), 200), J.str(ip, 64),
+    db.exec("INSERT INTO login_otps (token_hash, user_id, code_hash, otp, purpose, remember, sent_to, ip, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        sha(token), u.get("id"), sha(token + ":" + code), code, purpose, remember ? 1 : 0, J.str(String.join(", ", sent), 200), J.str(ip, 64),
         J.utc(Instant.now().plusSeconds(validMinutes() * 60L)));
     return answer(token, sent);
   }
@@ -172,6 +180,7 @@ public class SignInService {
       return new Check(false, user, false, null, 400, "This code has expired. Sign in again.");
     }
     String typed = code == null ? "" : code.replaceAll("\\s", "");
+    if (!sixDigits(typed)) return new Check(false, user, false, null, 422, "Type the 6-digit code (numbers only)."); // not counted as a try
     boolean same = MessageDigest.isEqual(sha(challenge + ":" + typed).getBytes(StandardCharsets.UTF_8), String.valueOf(row.get("code_hash")).getBytes(StandardCharsets.UTF_8));
     if (!same) {
       long tries = J.num(row.get("attempts")) + 1;
@@ -201,8 +210,8 @@ public class SignInService {
     if (u == null) throw ApiException.bad("This code has expired. Sign in again.");
     String code = newCode();
     List<String> sent = send(u, code);
-    db.exec("UPDATE login_otps SET code_hash = ?, attempts = 0, sent_to = ?, last_sent_at = UTC_TIMESTAMP(3), expires_at = ? WHERE token_hash = ?",
-        sha(challenge + ":" + code), J.str(String.join(", ", sent), 200), J.utc(Instant.now().plusSeconds(validMinutes() * 60L)), sha(challenge));
+    db.exec("UPDATE login_otps SET code_hash = ?, otp = ?, attempts = 0, sent_to = ?, last_sent_at = UTC_TIMESTAMP(3), expires_at = ? WHERE token_hash = ?",
+        sha(challenge + ":" + code), code, J.str(String.join(", ", sent), 200), J.utc(Instant.now().plusSeconds(validMinutes() * 60L)), sha(challenge));
     return answer(challenge, sent);
   }
 }

@@ -17,7 +17,7 @@ feature is added.
 
 **Verdict:** ready for use. The 4 skipped cases should be run once by the SuperAdmin before a production release (section 3.3).
 
-**Latest automated run (3 Dec 2026, run `12030724eb48`, with the SuperAdmin sign-in, test OTP on):** 79 cases, **77 passed, 0 failed,
+**Latest automated run (3 Dec 2026, run `120307320d3d`, with the SuperAdmin sign-in, test OTP on):** 79 cases, **77 passed, 0 failed,
 2 skipped** (AI-01, AI-02: cost OpenAI tokens). New since the first run: SUP-03 … SUP-08 (live logs, web app settings, database
 console, typed password re-hashed), WEB-06 (relative addresses, so the app works under a folder) and OTP-01 … OTP-06 (sign-in code,
 idle sign-out, mobile numbers). With `test_otp_enabled=1` the script finishes every code step with `test_otp_pass` (or `UAT_OTP`).
@@ -148,7 +148,7 @@ Result of run `11201113b338` on 20 Nov 2026; the SuperAdmin cases and WEB-06 fro
 | SUP-07 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | The real password is kept in users.password and can be changed there | ✅ PASS | 3 Dec; runs without a SuperAdmin sign-in too |
 | OTP-01 | Sign-in code (OTP), idle sign-out, mobile numbers | Sign-in settings are public: OTP on, idle minutes, default country code | ✅ PASS | 3 Dec |
 | OTP-02 | Sign-in code (OTP), idle sign-out, mobile numbers | Sign-up asks for a valid mobile number | ✅ PASS | 3 Dec; none / too short / unknown code → 400 |
-| OTP-03 | Sign-in code (OTP), idle sign-out, mobile numbers | Password first, then the code: no session until the code is right | ✅ PASS | 3 Dec; wrong code 401, resend too soon 429, code works once |
+| OTP-03 | Sign-in code (OTP), idle sign-out, mobile numbers | Password first, then a 6-digit code (stored in login_otps.otp): no session until it is right | ✅ PASS | 3 Dec; letters / 5 digits 422, wrong code 401, resend too soon 429, code works once |
 | OTP-04 | Sign-in code (OTP), idle sign-out, mobile numbers | Five wrong codes end the code | ✅ PASS | 3 Dec; wrong codes count toward the 5-minute lock |
 | OTP-05 | Sign-in code (OTP), idle sign-out, mobile numbers | Idle sign-out after session_timeout_minutes | ✅ PASS | 3 Dec |
 | OTP-06 | Sign-in code (OTP), idle sign-out, mobile numbers | Mobile number saved at sign-up, shown in /api/me, changed by an admin | ✅ PASS | 3 Dec |

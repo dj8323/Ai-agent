@@ -98,7 +98,8 @@ at `/` or under e.g. `https://tryai.telemune.com/smart-ai/` with no edits when t
   `test_otp_enabled=1` + `test_otp_pass=123456` (nothing sent; channels not checked), `otp_valid_minutes` 5, `session_timeout_minutes` 5,
   `country_code_default` 91 (`service/SignInService`, `publicSettings()` → `/api/auth-options.signIn` and `/api/config.signIn`). POST `/api/login`
   → `AuthService.checkCredentials` → `{otp, challenge, sentTo}` (no cookie) → POST `/api/login/otp` {challenge, code} → `startSession`; `/api/login/otp/resend`
-  (30 s). `login_otps` table (SHA-256 only, 5 tries; wrong codes go into login_attempts → lock). WhatsApp code = `NotifyService.sendOtpWhatsApp` via
+  (30 s). `login_otps` table (`otp` = the plain 6-digit code, readable on the owner's request; `code_hash` checked; 5 tries; wrong codes go
+  into login_attempts → lock; not 6 digits → 422, not a try; `SignInService.sixDigits`, test_otp_pass checked on save). WhatsApp code = `NotifyService.sendOtpWhatsApp` via
   `whatsapp.otp-template` (default the approved ai_message_summary; real send tested 3 Dec); SMS not built. Mobile number: `users.country_code` + `msisdn`
   (digits, no leading 0; `AuthService.phone()` checks country_codes + length), required at sign-up, optional in admin Add/Edit user (`#aCc/#aMobile`,
   `#eCc/#eMobile`). Idle: `sessions.last_seen_at` (touched ≤ every 15 s in `userForToken`), and `public/session.js` (index + admin) signs out after the

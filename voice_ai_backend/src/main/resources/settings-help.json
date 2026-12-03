@@ -24,7 +24,7 @@
     "otp_enabled_sms": { "help": "1 = code by SMS. Not built yet (needs the SMS gateway's format): turning it on alone makes sign-in fail.", "type": "choice", "choices": ["0", "1"], "default": "0" },
     "otp_enabled_mail": { "help": "1 = code by email to the account's address (needs Email (SMTP)).", "type": "choice", "choices": ["0", "1"], "default": "0" },
     "test_otp_enabled": { "help": "1 = test mode: no code is sent on any channel and test_otp_pass is the code. Set 0 on a live server.", "type": "choice", "choices": ["1", "0"], "default": "0" },
-    "test_otp_pass": { "help": "The code that works in test mode.", "type": "text", "default": "123456" },
+    "test_otp_pass": { "help": "The code that works in test mode: exactly 6 digits (numbers only).", "type": "text", "default": "123456" },
     "otp_valid_minutes": { "help": "How long a sign-in code works, in minutes.", "type": "number", "default": "5" },
     "session_timeout_minutes": { "help": "Signed out after this many minutes without activity (0 = never). The pages warn 30 seconds before.", "type": "number", "default": "5" },
     "country_code_default": { "help": "Country dialling code picked first in every country list (sign-up, WhatsApp, emergency contacts, summaries). 91 = India.", "type": "number", "default": "91" },
