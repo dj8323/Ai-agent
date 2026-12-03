@@ -252,7 +252,7 @@ The menu at the top right has three buttons: **💬 Conversations** (the main pa
 
 **🧭 Guides** are **guided tours**: you do each step yourself on the real page while the tour shows you where. The thing to click or fill in is highlighted, a small card says what to do, and the tour **waits for you**, moving on by itself once you've done it (for steps that only explain, press **Next**). **Back** goes one step back, **Skip tour** stops, and **Show me again** brings back a highlight you've scrolled or clicked away from. When a tour ends, the card suggests the next one.
 
-Tours: Create your first agent, Make a web call, Live chat / voice chat / WhatsApp, Profile & greeting, Voice & AI, Availability, Calendar, Emergency contacts, Playbooks, Summaries by WhatsApp & email, Call summaries and Your account. Each tour shows only when the account can use that part of the app. Open **🧭 Guides** to pick one; tours you've finished get a ✓. A user with no agents gets "Create your first agent" automatically the first time they sign in.
+Tours: Create your first agent, Your insights, Make a web call, Live chat / voice chat / WhatsApp, Profile & greeting, Voice & AI, Availability, Calendar, Emergency contacts, Playbooks, Summaries by WhatsApp & email, Call summaries and Your account (which also explains the sign-in code and the automatic sign-out). Each tour shows only when the account can use that part of the app. Open **🧭 Guides** to pick one; tours you've finished get a ✓. A user with no agents gets "Create your first agent" automatically the first time they sign in.
 
 ### The main page (💬 Conversations)
 
@@ -412,7 +412,7 @@ The **📊 Insights** is the first page after you sign in (users with at least o
 - **Your agents:** conversations, trend, average reply, meetings and the last conversation for each agent.
 - **Upcoming meetings**, **messages for you** (urgent ones marked) and **recent conversations** (click one to open its summary).
 
-An admin can switch the Dashboard off for a user in ✏️ Edit → access (📊 Insights); the user then starts on 💬 Conversations. The tutorial "Your dashboard" walks through the page.
+An admin can switch the Dashboard off for a user in ✏️ Edit → access (📊 Insights); the user then starts on 💬 Conversations. The guide "Your insights" walks through the page.
 
 ## 📅 Connected calendar
 

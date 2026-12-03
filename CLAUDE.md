@@ -168,7 +168,9 @@ cd voice_ai_web && ./run.sh       # web only (checks Node 22+, makes the HTTPS c
 
 ```
 runScript.sh           Starts both apps (backend run.sh in the background, then web run.sh).
-docs/                  TelemuneSmartAi-Guide.md (+ PDF, images/). Keep it in step when features change. PDF rebuild:
+docs/                  TelemuneSmartAi-Guide.md (+ PDF, images/). Keep it in step when features change.
+                       TelemuneSmartAi-Deployment.md: files to copy to a server, every setting to change there, proxy, services, go-live checklist.
+                       TelemuneSmartAi-Calendar-Setup.md, TelemuneSmartAi-UAT.md (+ PDFs). PDF rebuild:
                        node docs/md2html.mjs docs/TelemuneSmartAi-Guide.md /tmp/guide.html, then Chrome headless
                        --print-to-pdf=docs/TelemuneSmartAi-Guide.pdf file:///tmp/guide.html
 
@@ -343,7 +345,7 @@ voice_ai_web/          ── frontend team ──
   `IncludeAdditionalLanguageCodes=true` so bilingual voices (Kajal) appear under Hindi. Agents default to English (India) since 2026-11-23 for Indian callers.
   `fillSttModels/fillTtsModels`, `renderLangs()` (LANGS has 39 languages with speaker counts; only those both providers
   support, most spoken first), `renderVoices()`. Only OpenAI voices take emotion instructions.
-- **Connected calendar (2026-11-20):** `calendar_accounts` (one per agent; provider google | microsoft | caldav + label yahoo|icloud|zoho|other;
+- **Connected calendar (2026-11-20):** `calendar_accounts` (one per agent; provider google | microsoft | caldav + label yahoo|icloud|other (old rows may say zoho);
   `secret` = AES-GCM via `util/SecretBox`, key `CALENDAR_TOKEN_KEY` in application.properties, auto-written). `service/CalendarSyncService` (OAuth with PKCE,
   token refresh, Google events list (busy) + insert (scope calendar.events only), Graph calendarView/events, CalDAV discovery/REPORT/PUT, `check()` = provider busy + app events +
   availability plan → free or busy + 3 suggestions, `book()` re-checks), `api/CalendarAccountController`. Keys in application.properties
@@ -379,7 +381,7 @@ voice_ai_web/          ── frontend team ──
   (plan.offDates, future only), `planToText()` shared with the wizard (`#na247`, `#naHol`). `agents.owner_availability` is VARCHAR(600).
   Tools: calendar = switch + `#calAppBtn` → `#calDialog` (`agents.calendar_app` google|outlook|yahoo|apple|other, settings
   calendar.app; `calAddLink()` one-click add URLs per event). The pop-up only connects (2026-12-03): step 1 tiles Google · Outlook · Yahoo ·
-  iCloud · Other (CalDAV; Zoho etc. go here), step 2 sign-in or app-password steps (`CAL_PROVIDERS[].steps`); no meeting list (`loadCalendar` is a no-op without `#calList`). Emergency = `.emg-grid`
+  iCloud · Other (CalDAV; Zoho etc. go here), step 2 sign-in or app-password steps (`CAL_PROVIDERS[].steps`); no meeting list (the old `loadCalendar`/`calAddLink` list code was removed 2026-12-03; meetings are in 📊 Insights → upcoming and `/api/calendar`). Emergency = `.emg-grid`
   (form left, `renderRules()` → `.emg-card` with ✎ edit / 🗑 on the right). Summaries = `.nf-card` channel cards (`:has(input:checked)` glow).
 - **Animated inputs** (motion.css): focus = `box-glow` ring + lift, hover tint, placeholders `ph-breathe`; off with reduced motion.
 
@@ -396,7 +398,10 @@ voice_ai_web/          ── frontend team ──
   Next; also `ready`, `clickIn`, `before` (goTab/goCall), `warn`. Engine: `startTour` → `tourGo` → `tourTick` (200 ms:
   ring `.tour-ring` + card `.tour-card` placement, "Show me again") → `finishTour` (done ids in localStorage
   `tsa-tours-<userId>`, offers the next tour). Users with no agents get `startTour("first-agent")` on load. Keep the
-  tours in step when element ids or flows change.
+  tours in step when element ids or flows change. 13 tours: first-agent, dashboard, call, channels, persona, voice, availability,
+  calendar (pick → connect → how it books), emergency, playbook, delivery, summaries, account (+ sign-in code / idle sign-out from
+  `state.signIn` = /api/config.signIn). Last checked 2026-12-03: every target selector exists (check: extract the `#id`/`.class`/`for=`
+  parts of each target from TOURS and grep index.html + app.js).
 - **📊 Insights** (2026-11-20, `#dashboard`, `voice_ai_web/public/dashboard.js`, `#dashView` / `.db-*` CSS in index.html): the
   start page after sign-in (no hash → `startView()`: dashboard if `allowed("dashboard")` and the user has agents, else call).
   One request: GET `/api/dashboard?days=7|30|90&agent=all|<id>&tz=<min>` (`api/DashboardController`): totals + previous

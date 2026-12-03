@@ -216,6 +216,7 @@ async function loadConfig() {
   state.providers = c.providers;
   state.channels = c.channels || {};
   state.countryCodes = (c.countryCodes || []).map((x, i) => ({ ...x, sort: i }));
+  state.signIn = c.signIn || {};
   // country_code_default (backend application.properties, 91): the country picked first in every list
   state.defaultIso = state.countryCodes.find((x) => x.dial === String(c.signIn?.countryCodeDefault || "91"))?.iso2 || "IN";
   fillCc($("waCc")); fillCc($("nfWaCc")); fillEmgCc($("emgCc"), $("emgVia").value);
@@ -2336,7 +2337,6 @@ async function loadModels() {
   $("modelsHint").textContent = m.source === "account" ? "The LLM list shows the models your OpenAI account can use." : "Couldn't reach OpenAI; showing common models.";
 }
 ["llmSel", "sttSel", "ttsSel"].forEach((id) => $(id).addEventListener("change", () => { $(id).title = $(id).value; markDirty(); }));
-const CAL_APPS = { google: "Google Calendar", outlook: "Outlook", yahoo: "Yahoo Calendar", apple: "Apple Calendar", other: "Other (.ics)" };
 // 📅 Connect a calendar: Google / Outlook sign in (OAuth); Yahoo, iCloud, other (Zoho, Fastmail, Nextcloud…) = CalDAV with an app password.
 // The pop-up only connects: step 1 pick, step 2 sign in / app password (no meeting list there).
 // The connection belongs to the active agent (GET/POST/DELETE /api/calendar-accounts…); calendar.app keeps the one-click add links.
@@ -2465,26 +2465,7 @@ async function calendarReturn() {
   if (q.get("cal") === "connected") calMsg(`✅ ${CAL_PROVIDERS[q.get("provider")]?.name || "Calendar"} connected. The agent now checks it for free time and books into it.`);
   else calMsg("⚠ " + (q.get("msg") || "The calendar couldn't be connected."), true);
 }
-// one-click "add to" link for a booked meeting in the chosen calendar app (no account link needed)
-function calAddLink(app, e) {
-  const st = new Date(e.start), en = new Date(st.getTime() + (e.durationMin || 30) * 60000);
-  const z = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-  const q = (o) => new URLSearchParams(o).toString();
-  const details = `Booked by your TelemuneSmartAi agent${e.notes ? ": " + e.notes : ""}`;
-  if (app === "google") return `https://calendar.google.com/calendar/render?${q({ action: "TEMPLATE", text: e.title, dates: `${z(st)}/${z(en)}`, details })}`;
-  if (app === "outlook") return `https://outlook.live.com/calendar/0/deeplink/compose?${q({ path: "/calendar/action/compose", rru: "addevent", subject: e.title, startdt: st.toISOString(), enddt: en.toISOString(), body: details })}`;
-  if (app === "yahoo") return `https://calendar.yahoo.com/?${q({ v: "60", title: e.title, st: z(st), et: z(en), desc: details })}`;
-  return "";
-}
 $("emgToggle").addEventListener("change", () => { renderRules(); markDirty(); if ($("emgToggle").checked) $("emgType").focus(); });
-
-// Keywords offered in the "pick a keyword" list (anyone can also type their own).
-const KEYWORD_SUGGESTIONS = [
-  "emergency", "help me", "bachao", "danger", "ambulance", "heart attack", "chest pain", "accident", "bleeding",
-  "unconscious", "can't breathe", "stroke", "snake bite", "poison", "police", "robbery", "thief", "attack", "kidnap",
-  "chor", "fire", "smoke", "aag", "gas leak", "burning", "flood", "earthquake", "harassment", "stalking",
-  "domestic violence", "suicide", "kill myself", "self harm", "want to die",
-];
 
 function renderNotes() {
   $("emgAdd").hidden = !$("emgToggle").checked;
@@ -2744,7 +2725,6 @@ async function autoSave() {
       SETTINGS.currentAgent = data.agent;
       renderAgents();
     }
-    if (SETTINGS.calendar?.enabled && isOpen("calDialog")) loadCalendar();
     setSaveStatus(pending ? "✓ Saved · finish the new number" : "✓ Saved");
     clearTimeout(state.saveFade);
     if (!pending) state.saveFade = setTimeout(() => setSaveStatus(""), 2500);
@@ -2859,46 +2839,11 @@ async function addCalendarEvent(raw, turn) {
     if (ev.calendarError) addChip(turn.bubble, `⚠ saved in the app only: ${ev.calendarError}`, "calerr");
     if (ev.attendee) addChip(turn.bubble, ev.invite === "none" ? `⚠ no invitation sent to ${ev.attendee} (email isn't set up)` : `✉ invitation sent to ${ev.attendee}`, "calinv");
     else if (ev.attendeeInvalid) addChip(turn.bubble, "⚠ the email didn't look right, so no invitation was sent", "calinv");
-    loadCalendar();
     if (state.inCall && !state.playing && !state.speakQueue.length && state.streamDone) afterAgentTurn();
   } catch (e) {
     state.calWaiting = false;
     console.warn("Couldn't add calendar event:", e);
     if (state.inCall && !state.playing && state.streamDone) afterAgentTurn();
-  }
-}
-
-async function loadCalendar() {
-  if (!SETTINGS.calendar?.enabled) return;
-  const box = $("calList");
-  if (!box) return; // the meeting list is no longer shown in the Connect a calendar pop-up
-  const events = await fetch("api/calendar").then((r) => r.json());
-  box.innerHTML = "";
-  if (!events.length) { box.innerHTML = '<div class="empty">No events yet. Ask the agent to book or remind you of something.</div>'; return; }
-  const nowIso = new Date().toISOString();
-  const ordered = [...events.filter((e) => e.start >= nowIso), ...events.filter((e) => e.start < nowIso).reverse()];
-  for (const e of ordered) {
-    const d = new Date(e.start);
-    const el = document.createElement("div");
-    el.className = "cal-item" + (e.start < nowIso ? " past" : "");
-    el.innerHTML = `<div class="cal-date"><div class="d"></div><div class="m"></div></div><div><div class="cal-title"></div><div class="cal-when"></div></div><div class="cal-actions"><a class="cal-add" target="_blank" rel="noopener" hidden></a><a title="Add to your calendar app">⬇ .ics</a><button type="button" title="Delete event" aria-label="Delete event">🗑</button></div>`;
-    el.querySelector(".d").textContent = d.getDate();
-    el.querySelector(".m").textContent = d.toLocaleString([], { month: "short" });
-    el.querySelector(".cal-title").textContent = e.title;
-    el.querySelector(".cal-when").textContent = `${d.toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })} · ${e.durationMin} min · ${e.source}`;
-    const a = el.querySelector("a:not(.cal-add)");
-    a.href = `api/calendar/${e.id}.ics`; a.download = `event-${e.id}.ics`;
-    const IN = { google: "Google Calendar", microsoft: "Outlook", caldav: state.calAccount?.name || "your calendar" };
-    const link = e.externalProvider ? "" : calAddLink(state.calApp, e);
-    if (e.externalProvider) Object.assign(el.querySelector(".cal-add"), { hidden: false, textContent: `✓ in ${IN[e.externalProvider] || "your calendar"}`, title: "Already in the connected calendar" });
-    if (e.externalProvider) { const a = el.querySelector(".cal-add"); a.removeAttribute("href"); a.classList.add("in-cal"); }
-    if (link) Object.assign(el.querySelector(".cal-add"), { href: link, hidden: false, textContent: `＋ ${CAL_APPS[state.calApp].split(" ")[0]}`, title: `Add to ${CAL_APPS[state.calApp]}` });
-    el.querySelector("button").onclick = async () => {
-      if (!confirm(`Delete "${e.title}" from the calendar?`)) return;
-      await fetch(`api/calendar/${e.id}`, { method: "DELETE" });
-      loadCalendar();
-    };
-    box.appendChild(el);
   }
 }
 
@@ -3143,11 +3088,13 @@ const TOURS = [
       { target: "#avOffDate", before: goTab("availability"), title: "🏖 Days off", text: "Pick a date and **＋ Add day** for leave or office closures. Past days drop off by themselves.", next: true },
       { target: "#avPreview", before: goTab("availability"), title: "What the agent reads", text: "This is exactly what the agent is told. It only offers times inside it.", next: true },
     ] },
-  { id: "calendar", icon: "📅", needs: ["tab.tools", "tool.calendar"], title: "Calendar", needsAgent: true, desc: "Let the agent book meetings, and add them to Google, Outlook, Yahoo or Apple.",
+  { id: "calendar", icon: "📅", needs: ["tab.tools", "tool.calendar"], title: "Calendar", needsAgent: true, desc: "Let the agent book meetings straight into Google, Outlook, Yahoo, iCloud or another calendar.",
     steps: [
       { target: "label[for=calToggle]", before: goTab("calendar"), title: "Switch it on", text: "👉 Switch on **📅 Calendar**. A window opens to connect your calendar.", ready: () => $("calToggle").checked, auto: true },
       { target: "#calAppBtn", before: goTab("calendar"), title: "Connect your calendar", text: "👉 Click it to connect **Google, Outlook, Yahoo, iCloud** or any other (CalDAV) calendar.", done: () => isOpen("calDialog"), next: true, nextLabel: "Skip" },
-      { target: () => (isOpen("calDialog") ? "#cdApps" : "#calAppBtn"), title: "How the agent books", text: "Google and Outlook: **Sign in with…**. Yahoo, iCloud, other: an **app password**. Then the agent asks the caller for a day and time, **checks it is free**, books it into this calendar, and offers other times when it's taken. \"Right now\" means in the minutes you set here.", next: true },
+      { target: () => (isOpen("calDialog") ? "#cdApps" : "#calAppBtn"), title: "1 · Choose your calendar", text: "Pick **Google, Outlook, Yahoo, iCloud** or **Other** (Zoho, Fastmail, Nextcloud… any CalDAV calendar).", next: true },
+      { target: () => (isOpen("calDialog") ? "#cdApps" : "#calAppBtn"), title: "2 · Connect it", text: "Google and Outlook: **Sign in with…** and allow calendar access. Yahoo, iCloud, Other: follow the short steps to make an **app password**, paste it with your email, **Connect**.", next: true },
+      { target: "#calAppBtn", before: () => { closeCalDialog(); goTab("calendar")(); }, title: "How the agent books", text: "The agent asks the caller for a day and time, **checks it is free** (and inside the availability hours), books it into your calendar and can send the caller an invitation. When it's taken it offers other times. **Right now** means a few minutes from now (set by your administrator).", next: true },
     ] },
   { id: "emergency", icon: "🚨", needs: ["tab.tools", "tool.emergency"], title: "Emergency contacts", needsAgent: true, desc: "Give callers the right number, WhatsApp or email in an emergency.",
     steps: [
@@ -3184,6 +3131,9 @@ const TOURS = [
       { target: "#userBtn", before: goCall, title: "Your menu", text: "👉 Click your name.", done: () => !$("userDrop").hidden },
       { target: "#userDrop", title: "Account options", text: () => (state.me?.role === 0 ? "Admin dashboard, 🔄 Restart backend, change your password or sign out." : state.me?.role === 1 ? "Admin dashboard, change your password or sign out." : "Change your password or sign out here."), next: true },
       { target: "#themeBtn", title: "Theme", text: "Switch between light and dark.", next: true },
+      { target: "#userBtn", title: "Signing in and out", text: () => { const m = Number(state.signIn?.sessionTimeoutMinutes) || 0;
+        return (state.signIn?.otp ? "When you sign in you also type a **6-digit code** sent to your WhatsApp or email. " : "")
+          + (m ? `After **${m} minute${m === 1 ? "" : "s"} without activity** you're signed out (a warning shows 30 seconds before; a live call counts as activity).` : "You stay signed in until you sign out."); }, next: true },
     ] },
 ];
 
@@ -3428,7 +3378,6 @@ function route() {
   $("navLearn").setAttribute("aria-current", learn ? "page" : "false");
   if (agents) {
     showTab(tab || state.tab);
-    if (state.tab === "tools" && SETTINGS.calendar?.enabled) loadCalendar().catch(() => {});
   }
 }
 document.querySelectorAll(".tabs [data-tab]").forEach((b) => (b.onclick = () => (location.hash = `agents/${b.dataset.tab}`)));
@@ -3458,7 +3407,6 @@ async function switchAgent(id) {
   setSaveStatus(`Switched to ${agentName()}`);
   clearTimeout(state.saveFade);
   state.saveFade = setTimeout(() => setSaveStatus(""), 2000);
-  if (SETTINGS.calendar?.enabled) loadCalendar().catch(() => {});
 }
 
 async function agentRequest(url, method, body) {
@@ -3926,7 +3874,6 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAgent
     fillForm(); // show the saved settings right away
     // The model list comes from OpenAI and can take a few seconds; fill the dropdowns when it arrives.
     loadModels().then(() => { state.savedSnapshot = formSnapshot(); renderSummary(); }).catch(() => {});
-    loadCalendar().catch(() => {});
     calendarReturn().catch(() => {});
     // No agents yet (new account): show how to create one instead of making one for them.
     if (!state.agents.length && !location.hash.replace("#", "") && allowed("agents.create")) startTour("first-agent");
