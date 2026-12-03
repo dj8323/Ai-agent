@@ -29,7 +29,7 @@ public class AuthService {
   public static final int ROLE_ADMIN = 1;
   public static final int ROLE_USER = 2;
   public static final String COOKIE = "tsa_session";
-  private static final String USER_COLS = "id, username, name, email, role_id, password_hash, password_plain, must_change_password, disabled, signup_source, created_by, permissions, created_at, last_login_at";
+  private static final String USER_COLS = "id, username, name, email, role_id, password_hash, password, must_change_password, disabled, signup_source, created_by, permissions, created_at, last_login_at";
   private static final Pattern USERNAME_RE = Pattern.compile("^[a-z0-9._-]{3,32}$");
   private static final Pattern EMAIL_RE = Pattern.compile("^[^\\s@]{1,64}@[^\\s@]{1,100}\\.[^\\s@]{2,}$");
   private static final SecureRandom RNG = new SecureRandom();
@@ -64,7 +64,7 @@ public class AuthService {
     if (p.length != 3 || !"scrypt".equals(p[0])) {
       scrypt(String.valueOf(password), new byte[16]); // same time as a real check
       if (!isPlainStored(stored)) return false;
-      // Set by hand in the database: compare as text; login() then stores it in password_plain and hashes it.
+      // Set by hand in the database: compare as text; login() then stores it in password and hashes it.
       String plain = stored.startsWith("plain:") ? stored.substring(6) : stored;
       return !plain.isEmpty() && MessageDigest.isEqual(plain.getBytes(StandardCharsets.UTF_8), String.valueOf(password).getBytes(StandardCharsets.UTF_8));
     }
@@ -85,22 +85,22 @@ public class AuthService {
 
   // ---------- users ----------
   /**
-   * The password check for a user row: users.password_plain (the real password, kept on the owner's request) when it is set,
+   * The password check for a user row: users.password (the real password, kept on the owner's request) when it is set,
    * else the scrypt hash (or a plain value typed into password_hash by hand).
    */
   static boolean checkUser(String password, Map<String, Object> u) {
-    Object plain = u == null ? null : u.get("password_plain");
+    Object plain = u == null ? null : u.get("password");
     if (plain != null && !String.valueOf(plain).isEmpty()) {
       boolean same = MessageDigest.isEqual(String.valueOf(plain).getBytes(StandardCharsets.UTF_8), String.valueOf(password).getBytes(StandardCharsets.UTF_8));
-      // a password typed into password_hash by hand also works (login() then copies it into password_plain)
+      // a password typed into password_hash by hand also works (login() then copies it into password)
       return same || (isPlainStored((String) u.get("password_hash")) && verifyPassword(String.valueOf(password), (String) u.get("password_hash")));
     }
     return verifyPassword(String.valueOf(password), u == null ? "scrypt$00$00" : (String) u.get("password_hash"));
   }
 
-  /** Saves a new password: the real one in password_plain and its hash in password_hash. */
+  /** Saves a new password: the real one in password and its hash in password_hash. */
   private void storePassword(Object id, String password, boolean mustChange) {
-    db.exec("UPDATE users SET password_hash = ?, password_plain = ?, must_change_password = ? WHERE id = ?", hashPassword(password), password, mustChange ? 1 : 0, id);
+    db.exec("UPDATE users SET password_hash = ?, password = ?, must_change_password = ? WHERE id = ?", hashPassword(password), password, mustChange ? 1 : 0, id);
   }
 
   public static Map<String, Object> publicUser(Map<String, Object> u) {
@@ -219,7 +219,7 @@ public class AuthService {
     boolean bySuper = roleOf(creator) == ROLE_SUPER;
     if (!"self".equals(source) && J.num(in.get("role")) == ROLE_ADMIN && !bySuper) throw ApiException.forbidden("You can't create admins.");
     int role = "self".equals(source) ? ROLE_USER : J.num(in.get("role")) == ROLE_ADMIN ? ROLE_ADMIN : ROLE_USER;
-    db.exec("INSERT INTO users (id, username, name, email, role_id, password_hash, password_plain, must_change_password, signup_source, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    db.exec("INSERT INTO users (id, username, name, email, role_id, password_hash, password, must_change_password, signup_source, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         id, username, name.isEmpty() ? username : name, email.isEmpty() ? null : email, role,
         hashPassword(String.valueOf(in.get("password"))), String.valueOf(in.get("password")), "self".equals(source) ? 0 : 1, source, creator == null ? null : creator.get("id"));
     if (in.get("permissions") instanceof Map<?, ?>) setPermissions(id, J.obj(in.get("permissions")), creator);
@@ -401,9 +401,9 @@ public class AuthService {
     }
     // Keep both columns in step: the real password (older accounts only had the hash) and a hash of it (after a hand edit).
     String pw = String.valueOf(password);
-    if (!pw.equals(u.get("password_plain")) || isPlainStored((String) u.get("password_hash")) || !verifyPassword(pw, (String) u.get("password_hash"))) {
-      db.exec("UPDATE users SET password_hash = ?, password_plain = ? WHERE id = ?", hashPassword(pw), pw, u.get("id"));
-      log.info("Stored the password of {} in both columns (password_plain + password_hash)", username);
+    if (!pw.equals(u.get("password")) || isPlainStored((String) u.get("password_hash")) || !verifyPassword(pw, (String) u.get("password_hash"))) {
+      db.exec("UPDATE users SET password_hash = ?, password = ? WHERE id = ?", hashPassword(pw), pw, u.get("id"));
+      log.info("Stored the password of {} in both columns (password + password_hash)", username);
     }
     noteAttempt(username, (String) u.get("id"), ip, ua, true, remember ? "ok (remember me)" : "ok");
     return startSession(u, remember, ip, ua);
@@ -480,7 +480,7 @@ public class AuthService {
     }
     String weak = checkPasswordStrength(password);
     if (weak != null) return "SUPERADMIN_PASSWORD: " + weak;
-    db.exec("INSERT INTO users (id, username, name, role_id, password_hash, password_plain, must_change_password, signup_source) VALUES (?, ?, 'SuperAdmin', 0, ?, ?, 1, 'setup')",
+    db.exec("INSERT INTO users (id, username, name, role_id, password_hash, password, must_change_password, signup_source) VALUES (?, ?, 'SuperAdmin', 0, ?, ?, 1, 'setup')",
         J.newId(), un, hashPassword(password), password);
     return "created SuperAdmin " + un;
   }
@@ -489,7 +489,7 @@ public class AuthService {
   public Map<String, Object> ensureAdmin() {
     if (db.count("SELECT COUNT(*) FROM users") > 0) return null;
     String id = J.newId();
-    db.exec("INSERT INTO users (id, username, name, role_id, password_hash, password_plain, must_change_password, signup_source) VALUES (?, 'admin', 'Admin', 1, ?, 'admin@123', 1, 'setup')",
+    db.exec("INSERT INTO users (id, username, name, role_id, password_hash, password, must_change_password, signup_source) VALUES (?, 'admin', 'Admin', 1, ?, 'admin@123', 1, 'setup')",
         id, hashPassword("admin@123"));
     return publicUser(getUser(id));
   }

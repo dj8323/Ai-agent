@@ -51,7 +51,16 @@ public class Db {
     addColumn("agents", "calendar_app", "VARCHAR(16) NULL AFTER meeting_minutes");
     addColumn("users", "created_by", "VARCHAR(16) NULL AFTER signup_source");
     addColumn("users", "permissions", "JSON NULL AFTER created_by");
-    addColumn("users", "password_plain", "VARCHAR(255) NULL AFTER password_hash");
+    // users.password = the real password (owner's decision, 2026-12-03); first named password_plain
+    if (hasColumn("users", "password_plain") && !hasColumn("users", "password")) {
+      jdbc.execute("ALTER TABLE users CHANGE password_plain `password` VARCHAR(255) NULL");
+      log.info("Renamed column users.password_plain to users.password");
+    }
+    addColumn("users", "password", "VARCHAR(255) NULL AFTER password_hash");
+    // Fill it where the real password is known: a plain value typed into password_hash by hand (scrypt hashes can't be turned back).
+    int filled = jdbc.update("UPDATE users SET `password` = IF(password_hash LIKE 'plain:%', SUBSTRING(password_hash, 7), password_hash) "
+        + "WHERE (`password` IS NULL OR `password` = '') AND password_hash <> '' AND password_hash NOT LIKE 'scrypt$%'");
+    if (filled > 0) log.info("Filled users.password for {} account(s) from a password typed into password_hash", filled);
     jdbc.update("INSERT IGNORE INTO roles (id, name, description) VALUES (0, 'superadmin', 'Everything an admin can do, plus server configuration, restart, creating admins and choosing what each admin sees')");
     addColumn("agents", "speech_speed", "DECIMAL(3,2) NULL AFTER meeting_minutes");
     addColumn("api_logs", "request_id", "VARCHAR(16) NULL AFTER id");
@@ -99,6 +108,13 @@ public class Db {
     if (n != null && n > 0) return false;
     addColumn(table, column, definition);
     return true;
+  }
+
+  private boolean hasColumn(String table, String column) {
+    Long n = jdbc.queryForObject(
+        "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
+        Long.class, table, column);
+    return n != null && n > 0;
   }
 
   private void addColumn(String table, String column, String definition) {

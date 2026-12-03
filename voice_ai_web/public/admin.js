@@ -761,7 +761,7 @@ async function deleteRow(row) {
   try { await api(`api/super/db/table/${encodeURIComponent(srv.db.table)}/row`, { method: "DELETE", body: JSON.stringify({ key }) }); dbSaved("Row deleted"); loadTable(); }
   catch (e) { alert(e.message); }
 }
-/** Edit (row given) or add (no row): one field per column, NULL tick for nullable ones; users.password_hash takes a new plain password; password_plain is the real password (editing it changes the hash too). */
+/** Edit (row given) or add (no row): one field per column, NULL tick for nullable ones; users.password_hash takes a new plain password; password is the real password (editing it changes the hash too). */
 function openRow(row) {
   const d = srv.db.data, adding = !row;
   $("rowTitle").textContent = `${adding ? "＋ Add a row to" : "✏️ Edit"} ${d.table}`;
@@ -770,7 +770,7 @@ function openRow(row) {
     const v = adding ? null : row[c.name];
     const pw = d.table === "users" && c.name === "password_hash";
     const ro = !adding && c.primary;
-    const note = d.table === "users" && c.name === "password_plain" ? " · the real password: change it here (the hash follows)" : pw ? " · type a new password to change it (also saved in password_plain)" : c.auto ? " · automatic" : "";
+    const note = d.table === "users" && c.name === "password" ? " · the real password: change it here (the hash follows)" : pw ? " · type a new password to change it (also saved in password)" : c.auto ? " · automatic" : "";
     return `<div><label for="rf${i}">${c.primary ? "🔑 " : ""}${esc(c.name)} <small>${esc(c.type)}${note}</small>${c.nullable && !ro ? `<span class="nul"><input type="checkbox" data-null="${i}" ${(adding ? c.def === null : v === null) && !pw ? "checked" : ""}/> NULL</span>` : ""}</label>
       <textarea id="rf${i}" data-col="${esc(c.name)}" data-orig="${pw ? "" : esc(cellText(v) === "NULL" && v === null ? "" : cellText(v))}" rows="${String(v ?? "").length > 80 ? 3 : 1}" ${ro ? "readonly" : ""} placeholder="${pw ? "(unchanged)" : adding && c.def !== null ? "default: " + esc(c.def) : ""}">${pw || v === null ? "" : esc(String(v))}</textarea></div>`;
   }).join("");

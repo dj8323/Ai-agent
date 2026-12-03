@@ -175,7 +175,7 @@ The admin picks name, username, role and a temporary password (a Generate button
 
 ### Safety rules built in
 
-- Each user's real password is kept in `users.password_plain` (readable and changeable with SQL or the SuperAdmin's 🗃 Database tab),
+- Each user's real password is kept in `users.password` (readable and changeable with SQL or the SuperAdmin's 🗃 Database tab),
   next to its scrypt hash in `password_hash`. Anyone with database access, or a copy of the database, can read every password, so keep
   the database and its backups protected. A plain password typed into `password_hash` also works.
 - Sessions are a random token in a secure cookie; the database stores only its SHA-256 fingerprint.

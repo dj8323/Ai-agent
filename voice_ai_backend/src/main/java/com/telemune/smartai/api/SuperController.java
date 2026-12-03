@@ -228,16 +228,16 @@ public class SuperController {
   }
 
   /**
-   * users: a new password typed into password_plain or password_hash (plain text) sets both columns, the real password and its hash.
+   * users: a new password typed into password or password_hash (plain text) sets both columns, the real password and its hash.
    */
   private static Map<String, Object> pairPassword(String table, Map<String, Object> m) {
     if (!"users".equals(table)) return m;
     Map<String, Object> out = new LinkedHashMap<>(m);
-    Object plain = m.get("password_plain"), hash = m.get("password_hash");
+    Object plain = m.get("password"), hash = m.get("password_hash");
     if (plain != null && !String.valueOf(plain).isEmpty()) out.put("password_hash", AuthService.hashPassword(String.valueOf(plain)));
     else if (hash != null && !String.valueOf(hash).isEmpty() && !String.valueOf(hash).startsWith("scrypt$")) {
       String p = String.valueOf(hash);
-      out.put("password_plain", p.startsWith("plain:") ? p.substring(6) : p);
+      out.put("password", p.startsWith("plain:") ? p.substring(6) : p);
     }
     return out;
   }

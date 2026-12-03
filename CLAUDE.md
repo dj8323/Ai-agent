@@ -83,11 +83,11 @@ at `/` or under e.g. `https://tryai.telemune.com/smart-ai/` with no edits when t
   (`LogService.listActivity`); the dashboard opens on 👤 User activity. Tutorials: `TOURS` items take `needs` / `needsAny`
   (features) and steps `feature`; `tourAllowed()` hides what an account can't use.
 
-- **Real passwords are kept (owner's decision, 2026-12-03):** `users.password_plain` holds each user's actual password, readable in MySQL
-  and the 🗃 Database console; `password_hash` (scrypt) is kept in step. Sign-in checks `password_plain` when set (`AuthService.checkUser`),
+- **Real passwords are kept (owner's decision, 2026-12-03):** `users.password` holds each user's actual password, readable in MySQL
+  and the 🗃 Database console; `password_hash` (scrypt) is kept in step. Sign-in checks `password` when set (`AuthService.checkUser`),
   else the hash; every save (sign-up, admin reset, change own password, SuperAdmin/first admin) writes both (`storePassword`). Change a password
-  by editing `password_plain` (SQL or console; the hash follows at the next sign-in / on console save). A plain value typed into `password_hash`
-  (optionally `plain:<pw>`) also works and is copied into `password_plain`. Accounts made before this get `password_plain` at their next sign-in.
+  by editing `password` (SQL or console; the hash follows at the next sign-in / on console save). A plain value typed into `password_hash`
+  (optionally `plain:<pw>`) also works and is copied into `password`. Accounts made before this get `password` at their next sign-in.
 - `/login.html` → POST `/api/login` → HttpOnly `tsa_session` cookie (`app_config.auth.sessionHours`, or `rememberDays`
   with "Keep me signed in"). The sessions table stores only the SHA-256 of the token.
 - **Self sign-up**: "Create account" tab → POST `/api/signup` → role 2, signed in. **New accounts start with no agents**

@@ -17,7 +17,7 @@ feature is added.
 
 **Verdict:** ready for use. The 4 skipped cases should be run once by the SuperAdmin before a production release (section 3.3).
 
-**Latest automated run (3 Dec 2026, run `1203063267de`, with the SuperAdmin sign-in):** 72 cases, **70 passed, 0 failed,
+**Latest automated run (3 Dec 2026, run `120306378cdc`, with the SuperAdmin sign-in):** 72 cases, **70 passed, 0 failed,
 2 skipped** (AI-01, AI-02: cost OpenAI tokens). New since the first run: SUP-03 … SUP-07 (live logs, web app settings, database
 console, typed password re-hashed) and WEB-06 (relative addresses, so the app works under a folder).
 
@@ -141,8 +141,8 @@ Result of run `11201113b338` on 20 Nov 2026; the SuperAdmin cases and WEB-06 fro
 | SUP-03 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | Live logs: backend and web app, read from an offset | ✅ PASS | 2 Dec; other files refused (400) |
 | SUP-04 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | Web app settings by category; only the SuperAdmin | ✅ PASS | 2 Dec; admin, user and signed out get 404 |
 | SUP-05 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | Database: tables, a page of rows, and SQL | ✅ PASS | 2 Dec; DELETE without WHERE → 409, two statements → 400, admin → 404 |
-| SUP-06 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | A password typed into password_hash works and is stored hashed (and in password_plain) | ✅ PASS | 3 Dec; both by the console and by hand in SQL |
-| SUP-07 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | The real password is kept in users.password_plain and can be changed there | ✅ PASS | 3 Dec; runs without a SuperAdmin sign-in too |
+| SUP-06 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | A password typed into password_hash works and is stored hashed (and in password) | ✅ PASS | 3 Dec; both by the console and by hand in SQL |
+| SUP-07 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | The real password is kept in users.password and can be changed there | ✅ PASS | 3 Dec; runs without a SuperAdmin sign-in too |
 | WEB-01 | Web app (pages, files, proxy) | Signed out, the main page goes to the login page | ✅ PASS |  |
 | WEB-02 | Web app (pages, files, proxy) | Login page and the shared scripts load | ✅ PASS |  |
 | WEB-03 | Web app (pages, files, proxy) | The API works through the web app (same origin) | ✅ PASS |  |

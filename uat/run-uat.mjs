@@ -448,7 +448,7 @@ async function main() {
     eq((await S.super.post("/api/super/db/sql", { sql: "SELECT 1; SELECT 2" })).status, 400, "two statements");
     eq((await S.admin.post("/api/super/db/sql", { sql: "SELECT 1" })).status, 404, "admin reached the database");
   });
-  await test("SUP-06", "A password typed into password_hash works and is stored hashed (and in password_plain)", async () => {
+  await test("SUP-06", "A password typed into password_hash works and is stored hashed (and in password)", async () => {
     if (!S.super) skip("no SuperAdmin sign-in given");
     const typed = "Typed-" + RUN + "-7!";
     const r = await S.super.put("/api/super/db/table/users/row", { key: { id: D.adminId }, changes: { password_hash: typed } }); eq(r.status, 200, "row edit");
@@ -460,15 +460,15 @@ async function main() {
     const s = new Session(); eq((await s.post("/api/login", { username: D.adminName, password: typed })).status, 200, "again");
     eq((await s.post("/api/me/password", { current: typed, next: PASS })).status, 200, "back to the tester password");
   });
-  await test("SUP-07", "The real password is kept in users.password_plain and can be changed there", async () => {
-    eq(sql(`SELECT password_plain FROM users WHERE id = ${lit(D.adminId)}`), PASS, "real password stored");
+  await test("SUP-07", "The real password is kept in users.password and can be changed there", async () => {
+    eq(sql(`SELECT password FROM users WHERE id = ${lit(D.adminId)}`), PASS, "real password stored");
     const next = "Plain-" + RUN + "-8!";
-    sql(`UPDATE users SET password_plain = ${lit(next)} WHERE id = ${lit(D.adminId)}`); // by hand, like a DBA would
+    sql(`UPDATE users SET password = ${lit(next)} WHERE id = ${lit(D.adminId)}`); // by hand, like a DBA would
     eq((await new Session().post("/api/login", { username: D.adminName, password: PASS })).status, 401, "old password refused");
     const s = new Session(); eq((await s.post("/api/login", { username: D.adminName, password: next })).status, 200, "new password works");
     ok(sql(`SELECT password_hash FROM users WHERE id = ${lit(D.adminId)}`).startsWith("scrypt$"), "hash kept in step");
     eq((await s.post("/api/me/password", { current: next, next: PASS })).status, 200, "back to the tester password");
-    eq(sql(`SELECT password_plain FROM users WHERE id = ${lit(D.adminId)}`), PASS, "change saved in password_plain");
+    eq(sql(`SELECT password FROM users WHERE id = ${lit(D.adminId)}`), PASS, "change saved in password");
   });
 
   // =====================================================================
