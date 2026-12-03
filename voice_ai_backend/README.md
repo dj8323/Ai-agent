@@ -58,7 +58,7 @@ the new file works.
 | `BACKEND_PORT` | 8324 | API port |
 | `BACKEND_HOST` | 127.0.0.1 | Listen address. `127.0.0.1` = only voice_ai_web on this machine; `0.0.0.0` when voice_ai_web runs on another server (then allow only that server in the firewall) |
 | `TRUSTED_PROXIES` | — | Addresses of voice_ai_web servers on other machines, comma separated, so the caller's real IP (X-Forwarded-For) is used in logs and the sign-in lockout |
-| `SUPERADMIN_USERNAME` / `SUPERADMIN_PASSWORD` | — | Creates or promotes the SuperAdmin on start (see below) |
+| `SUPERADMIN_USERNAME` / `SUPERADMIN_PASSWORD` | — | Only for one start, to create or promote the SuperAdmin (see below); normally not in the file |
 | `CALENDAR_TOKEN_KEY` | made on first start | Encrypts connected calendar tokens; written into this file automatically. Keep it |
 | `LOG_LEVEL` / `SQL_LOG` | DEBUG / DEBUG | `INFO` for less detail / no SQL lines |
 | `LOG_DIR` | logs | Log folder |
@@ -106,7 +106,9 @@ Roles: **0 SuperAdmin** · 1 admin · 2 user. The SuperAdmin is created on the s
 2. Restart the backend (`./run.sh`, or `./runScript.sh` from the project folder). `logs/backend.log` says
    `SuperAdmin: created SuperAdmin superadmin` (or `promoted …`).
 3. Sign in at `/login.html` with that username and password. You're asked to set your own password; do it.
-4. **Delete the `SUPERADMIN_PASSWORD` line from `application.properties`** (the username line can stay; it does nothing once the account exists).
+4. **Delete both `SUPERADMIN_*` lines from `application.properties`** again: the SuperAdmin now lives in the database (`users`, role_id = 0;
+   password in `users.password`, changed in 🗃 Database or with `UPDATE users SET password = '…' WHERE role_id = 0`). The file keeps only a
+   comment saying so, with the two lines commented out for the next time.
 
 Alternative with SQL (an existing account): `UPDATE users SET role_id = 0, permissions = NULL WHERE username = 'admin';`
 The SuperAdmin is an ordinary row in `users` with `role_id = 0`.

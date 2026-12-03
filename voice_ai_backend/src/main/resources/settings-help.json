@@ -16,8 +16,8 @@
     "OPENAI_TTS_MODEL": { "help": "Overrides the OpenAI voice model (empty = app_config models.tts).", "type": "text", "default": "" },
     "OPENAI_REASONING_EFFORT": { "help": "Overrides how long reasoning models think (empty = app_config models.reasoningEffort). Less = faster replies.", "type": "choice", "choices": ["", "none", "minimal", "low", "medium", "high"], "default": "" },
 
-    "SUPERADMIN_USERNAME": { "help": "Creates the SuperAdmin (role 0) with this username on start, or promotes an existing account.", "type": "text", "default": "" },
-    "SUPERADMIN_PASSWORD": { "help": "Temporary password for a new SuperAdmin (must be changed at the first sign-in). Remove it after that.", "type": "secret", "default": "" },
+    "SUPERADMIN_USERNAME": { "help": "Only to create the first SuperAdmin (or make an existing user one) on the next start; remove it again afterwards. The SuperAdmin itself is the users row with role_id = 0.", "type": "text", "default": "" },
+    "SUPERADMIN_PASSWORD": { "help": "Only with SUPERADMIN_USERNAME, for a new SuperAdmin (must be changed at the first sign-in); remove it again afterwards. The real password is in users.password.", "type": "secret", "default": "" },
     "CALENDAR_TOKEN_KEY": { "help": "Encrypts connected calendar sign-ins in MySQL. Made automatically; keep it, or connected calendars must be connected again.", "type": "secret", "default": "" },
 
     "otp_enabled_wp": { "help": "1 = after the password, a one-time sign-in code is sent by WhatsApp to the account's mobile number.", "type": "choice", "choices": ["1", "0"], "default": "1" },

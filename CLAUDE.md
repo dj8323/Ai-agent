@@ -64,7 +64,8 @@ at `/` or under e.g. `https://tryai.telemune.com/smart-ai/` with no edits when t
 
 ## Accounts & roles
 
-- **SuperAdmin (role 0, 2026-11-20)**: made on the server only: `SUPERADMIN_USERNAME` + `SUPERADMIN_PASSWORD` in backend `application.properties` →
+- **SuperAdmin (role 0, 2026-11-20)**: lives in the DB (`users` row with role_id 0; password in `users.password`). Since 2026-12-03 the
+  application.properties has no SUPERADMIN_* lines, only a comment saying where it is. To create one on a new install: `SUPERADMIN_USERNAME` + `SUPERADMIN_PASSWORD` for one start →
   `Bootstrap` → `AuthService.ensureSuperAdmin` (creates it, must change password; or promotes an existing username). Steps in
   `voice_ai_backend/README.md` → SuperAdmin. Only it: creates/edits/deletes admins, sets `users.permissions` for admins
   ({admin:[sections], app:{feature:bool}}), and the **🗄 Server** page (`#server` in admin.html/admin.js; tabs ⚙️ Settings / 📜 Live logs /

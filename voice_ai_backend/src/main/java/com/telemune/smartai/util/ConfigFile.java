@@ -32,7 +32,8 @@ public final class ConfigFile {
           k -> k.matches("BACKEND_(PORT|HOST)|TRUSTED_PROXIES|APP_HOME")),
       new Category("Database", "MySQL 8. The database and every table are created on first start.", k -> k.startsWith("MYSQL_")),
       new Category("OpenAI", "Key from https://platform.openai.com/api-keys; optional model overrides.", k -> k.startsWith("OPENAI_")),
-      new Category("Accounts & security", "SUPERADMIN_*: creates the SuperAdmin (role 0) on start; delete the password line after the first sign-in. "
+      new Category("Accounts & security", "The SuperAdmin is kept in the database, not here: table users, row with role_id = 0; its password is users.password "
+          + "(change it in 🗃 Database). SUPERADMIN_* only to create one on the next start. "
           + "CALENDAR_TOKEN_KEY encrypts calendar sign-ins (made automatically; keep it).", k -> k.startsWith("SUPERADMIN_") || k.equals("CALENDAR_TOKEN_KEY")),
       new Category("Sign-in & OTP", "1 = on, 0 = off. A one-time code is sent on every channel that is on (WhatsApp to the account's mobile number, "
           + "email to its address); sign-in finishes when the code is typed in. test_otp_enabled=1: no code is sent, test_otp_pass is the code. "

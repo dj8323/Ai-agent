@@ -28,11 +28,17 @@ OPENAI_TTS_MODEL=
 OPENAI_REASONING_EFFORT=
 
 # ===== [Accounts & security] =====
-# SUPERADMIN_*: creates the SuperAdmin (role 0) on start; delete the password line after the first sign-in. CALENDAR_TOKEN_KEY encrypts calendar sign-ins (made automatically; keep it).
-# SuperAdmin (role 0): set these two, restart, sign in and change the password, then delete SUPERADMIN_PASSWORD.
-# An existing username is promoted to SuperAdmin; a new one is created. See README → SuperAdmin.
-SUPERADMIN_USERNAME=
-SUPERADMIN_PASSWORD=
+# The SuperAdmin is kept in the database, not here: table users, row with role_id = 0; its password is users.password (change it in 🗃 Database). SUPERADMIN_* only to create one on the next start. CALENDAR_TOKEN_KEY encrypts calendar sign-ins (made automatically; keep it).
+# SuperAdmin (role 0) is kept in the database, not in this file:
+#   MySQL table `users`, the row with role_id = 0 (username superadmin). Its password is in users.password (users.password_hash = its hash).
+#   Change it in SuperAdmin → 🗄 Server → 🗃 Database → users (edit the row), or with SQL:
+#     UPDATE users SET password = '<new password>' WHERE role_id = 0;
+#   Another SuperAdmin: set role_id = 0 on that user's row.
+#   New install with no SuperAdmin yet: remove the "# " in front of the two lines below, start the backend once, sign in
+#   (you must change the password), then delete the two lines again. An existing username is made SuperAdmin; a new one is created.
+# SUPERADMIN_USERNAME=superadmin
+# SUPERADMIN_PASSWORD=
+
 # Encrypts connected calendar tokens and CalDAV app passwords in MySQL (base64, 32 bytes). Left empty, one is created on first start.
 CALENDAR_TOKEN_KEY=
 
