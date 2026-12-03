@@ -305,6 +305,8 @@
   .seg button { border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
   .seg button[aria-pressed="true"] { background: var(--grad); color: #fff; }
   .type-count { font-weight: 700; color: var(--c1); text-transform: none; letter-spacing: 0; }
+  .cc-row { display: grid; grid-template-columns: minmax(92px, 120px) 1fr; gap: 8px; }
+  .cc-row select, .cc-row input { width: 100%; min-width: 0; }
 </style>
 <link rel="stylesheet" href="motion.css" />
 <script src="motion.js" defer></script>
@@ -539,6 +541,8 @@
       <label for="aPass">Temporary password</label>
       <div class="pw-row"><input type="text" id="aPass" minlength="6" required autocomplete="off" /><button class="btn btn-ghost" type="button" id="aGen">Generate</button></div>
       <label for="aEmail">Email <span class="lbl-note">(optional)</span></label><input type="text" id="aEmail" maxlength="160" inputmode="email" autocomplete="off" />
+      <label for="aMobile">Mobile number <span class="lbl-note">(for sign-in codes)</span></label>
+      <div class="cc-row"><select id="aCc" aria-label="Country code"></select><input type="tel" id="aMobile" maxlength="18" inputmode="numeric" autocomplete="off" placeholder="98765 43210" /></div>
       <label for="aRole">Role</label>
       <select id="aRole"><option value="2">👤 User: own agents &amp; calls</option><option value="1">👑 Admin: this dashboard + everything</option></select>
       <div class="form-error" id="aErr"></div>
@@ -557,6 +561,8 @@
         <div><label for="eUser">Username</label><input type="text" id="eUser" maxlength="32" autocomplete="off" required /></div>
       </div>
       <label for="eEmail">Email <span class="lbl-note">(optional)</span></label><input type="text" id="eEmail" maxlength="160" inputmode="email" autocomplete="off" />
+      <label for="eMobile">Mobile number <span class="lbl-note">(for sign-in codes)</span></label>
+      <div class="cc-row"><select id="eCc" aria-label="Country code"></select><input type="tel" id="eMobile" maxlength="18" inputmode="numeric" autocomplete="off" placeholder="98765 43210" /></div>
       <div class="f2b">
         <div><label for="eRole">Role</label><select id="eRole"><option value="2">👤 User</option><option value="1">👑 Admin</option></select></div>
         <div><label for="eStatus">Status</label><select id="eStatus"><option value="on">✅ Active</option><option value="off">⛔ Disabled</option></select></div>
@@ -628,6 +634,7 @@
   </div>
 </div>
 
+<script src="session.js"></script>
 <script src="admin.js"></script>
 <!-- database row (SuperAdmin) -->
 <div class="overlay" id="rowDialog" role="dialog" aria-modal="true" aria-labelledby="rowTitle">

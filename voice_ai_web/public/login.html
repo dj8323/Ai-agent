@@ -92,6 +92,17 @@
   .switch-line { margin-top: 16px; text-align: center; font-size: 14px; color: var(--muted); }
   .switch-line a { color: var(--c1); font-weight: 700; text-decoration: none; }
   .preview-note { margin-top: 18px; font-size: 12px; color: var(--muted); text-align: center; }
+  /* mobile number: country code + number */
+  .phone { display: grid; grid-template-columns: minmax(96px, 128px) 1fr; gap: 8px; }
+  .phone select { width: 100%; padding: 13px 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font: inherit; font-size: 15px; }
+  .phone select:focus { outline: none; border-color: var(--c1); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c1) 18%, transparent); }
+  input[type=tel] { width: 100%; padding: 13px 14px 13px 40px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font: inherit; font-size: 15px; }
+  /* one-time code step */
+  .info { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--c1) 9%, transparent); border: 1px solid color-mix(in srgb, var(--c1) 28%, transparent); margin-bottom: 16px; line-height: 1.45; }
+  .otp-inp { text-align: center; letter-spacing: .5em; font-size: 24px !important; font-weight: 700; padding: 14px 10px 14px calc(10px + .5em) !important; font-variant-numeric: tabular-nums; }
+  .otp-links { display: flex; justify-content: space-between; gap: 10px; margin: 14px 0 0; font-size: 14px; }
+  .linkbtn { border: none; background: none; padding: 0; color: var(--c1); font: inherit; font-weight: 700; cursor: pointer; }
+  .linkbtn:disabled { color: var(--muted); cursor: default; font-weight: 600; }
   footer { text-align: center; color: var(--muted); font-size: 13px; padding: 0 16px 20px; }
   footer b { color: var(--text); }
 </style>
@@ -133,8 +144,11 @@
       <p class="sub">Sign in to your TelemuneSmartAi account</p></div>
       <div id="upHead" hidden><h1>Create your account ✨</h1>
       <p class="sub">Set up your own AI voice agents in a minute.</p></div>
+      <div id="otpHead" hidden><h1>Check your phone 📲</h1>
+      <p class="sub">Type the one-time code to finish signing in.</p></div>
 
       <form id="loginForm" novalidate>
+        <div class="info" id="note" role="status" hidden>⏱ <span id="noteText"></span></div>
         <div class="error" id="err" role="alert" hidden>⚠ <span id="errText"></span></div>
         <div class="field">
           <label for="username">Username</label>
@@ -174,6 +188,14 @@
             <input type="email" id="suEmail" autocomplete="email" placeholder="you@company.com" maxlength="120" /></div>
           </div>
         </div>
+        <div class="field">
+          <label for="suMobile">Mobile number <span style="text-transform:none;font-weight:500">(sign-in codes come here)</span></label>
+          <div class="phone">
+            <select id="suCc" aria-label="Country code"></select>
+            <div class="inp"><span class="ico">📱</span>
+            <input type="tel" id="suMobile" autocomplete="tel-national" inputmode="numeric" placeholder="98765 43210" maxlength="18" required /></div>
+          </div>
+        </div>
         <div class="two">
           <div class="field">
             <label for="suPw">Password</label>
@@ -188,6 +210,21 @@
         </div>
         <button class="submit" id="suSubmit" type="submit">Create account →</button>
         <p class="switch-line">Already have an account? <a href="#" id="toIn">Sign in</a></p>
+      </form>
+
+      <form id="otpForm" novalidate hidden>
+        <div class="info" id="otpInfo" role="status">📨 <span id="otpTo"></span></div>
+        <div class="error" id="otpErr" role="alert" hidden>⚠ <span id="otpErrText"></span></div>
+        <div class="field">
+          <label for="otpCode">One-time code</label>
+          <input type="text" id="otpCode" class="otp-inp" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="••••••" required />
+          <small id="otpLeft"></small>
+        </div>
+        <button class="submit" id="otpSubmit" type="submit">Verify &amp; sign in →</button>
+        <div class="otp-links">
+          <button type="button" class="linkbtn" id="otpBack">← Back</button>
+          <button type="button" class="linkbtn" id="otpResend" disabled>Send a new code</button>
+        </div>
       </form>
 
       <div class="roles" id="rolesLine">Access levels: <span>👑 Admin · dashboard for all users &amp; agents</span><span>👤 User · own agents &amp; calls</span></div>
@@ -224,6 +261,7 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Couldn't sign in. Try again.");
+      if (data.otp) { $("submit").disabled = false; $("submit").textContent = "Sign in →"; return showOtp(data, "login"); }
       $("submit").textContent = "✓ Welcome, " + (data.user?.name || "") ;
       location.replace(data.next || "./");
     } catch (err) {
@@ -255,8 +293,13 @@
   $("signupForm").onsubmit = async (e) => {
     e.preventDefault();
     $("suErr").hidden = true;
-    const body = { name: $("suName").value.trim(), username: $("suUser").value.trim(), email: $("suEmail").value.trim(), password: $("suPw").value, confirm: $("suPw2").value, remember: true };
+    const cc = codes.find((c) => c.iso2 === $("suCc").value);
+    const mobile = $("suMobile").value.replace(/[^\d]/g, "").replace(/^0+/, "");
+    const body = { name: $("suName").value.trim(), username: $("suUser").value.trim(), email: $("suEmail").value.trim(), password: $("suPw").value, confirm: $("suPw2").value, remember: true,
+      countryCode: cc ? cc.dial : "", msisdn: mobile };
     if (!body.name || !body.username || !body.password) return suError("Fill in your name, a username and a password.");
+    if (!mobile) return suError("Enter your mobile number.");
+    if (cc && cc.digits && mobile.length !== cc.digits) return suError(`${cc.name} mobile numbers have ${cc.digits} digits (you typed ${mobile.length}).`);
     if (!/^[a-z0-9._-]{3,32}$/i.test(body.username)) return suError("Username: 3–32 letters, numbers, dot, dash or underscore.");
     if (body.password.length < 6) return suError("Password must be at least 6 characters.");
     if (body.password !== body.confirm) return suError("The passwords don't match.");
@@ -265,6 +308,7 @@
       const res = await fetch("api/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Couldn't create the account.");
+      if (data.otp) { $("suSubmit").disabled = false; $("suSubmit").textContent = "Create account →"; return showOtp(data, "signup"); }
       $("suSubmit").textContent = "✓ Welcome, " + data.user.name;
       location.replace(data.next || "./");
     } catch (err) {
@@ -272,8 +316,83 @@
       $("suSubmit").disabled = false; $("suSubmit").textContent = "Create account →";
     }
   };
+  // ---------- one-time code (OTP) step: after the password, or after sign-up ----------
+  const otp = { challenge: "", from: "login", timer: 0, until: 0 };
+  function showOtp(d, from) {
+    otp.challenge = d.challenge; otp.from = from;
+    for (const id of ["loginForm", "signupForm", "inHead", "upHead", "tabs", "rolesLine"]) $(id).hidden = true;
+    $("otpForm").hidden = false; $("otpHead").hidden = false; $("otpErr").hidden = true;
+    $("otpTo").textContent = d.test ? "Test mode: type the test code (nothing was sent)."
+      : `We sent a ${d.digits || 6}-digit code to ${(d.sentTo || []).join(" and ")}. It is valid for ${Math.round((d.expiresInSeconds || 300) / 60)} minutes.`;
+    $("otpCode").value = ""; $("otpCode").focus();
+    otp.until = Date.now() + (d.resendInSeconds || 30) * 1000;
+    clearInterval(otp.timer); otp.timer = setInterval(tickResend, 500); tickResend();
+  }
+  function tickResend() {
+    const left = Math.ceil((otp.until - Date.now()) / 1000);
+    $("otpResend").disabled = left > 0;
+    $("otpResend").textContent = left > 0 ? `New code in ${left}s` : "Send a new code";
+    if (left <= 0) clearInterval(otp.timer);
+  }
+  function otpError(t) { $("otpErrText").textContent = t; $("otpErr").hidden = false; }
+  function leaveOtp() {
+    clearInterval(otp.timer); otp.challenge = "";
+    $("otpForm").hidden = true; $("otpHead").hidden = true; $("rolesLine").hidden = false;
+    if (signupOn) $("tabs").hidden = false;
+    const wasSignup = otp.from === "signup";
+    showMode(false); // back to sign in (a new account already exists)
+    if (wasSignup) { $("noteText").textContent = "Your account is ready. Sign in to get a new code."; $("note").hidden = false; $("username").value = $("suUser").value.trim().toLowerCase(); $("password").focus(); }
+  }
+  $("otpBack").onclick = leaveOtp;
+  $("otpCode").addEventListener("input", () => {
+    $("otpCode").value = $("otpCode").value.replace(/[^\d]/g, "").slice(0, 6);
+    if ($("otpCode").value.length === 6) $("otpForm").requestSubmit();
+  });
+  $("otpForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const code = $("otpCode").value.trim();
+    if (code.length !== 6) return otpError("Type the 6-digit code.");
+    $("otpErr").hidden = true; $("otpSubmit").disabled = true; $("otpSubmit").textContent = "Checking…";
+    try {
+      const res = await fetch("api/login/otp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ challenge: otp.challenge, code }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 400 || res.status === 429 && /sign in again/i.test(data.error || "")) { leaveOtp(); return showError(data.error || "Sign in again."); }
+        throw new Error(data.error || "That code didn't work.");
+      }
+      $("otpSubmit").textContent = "✓ Welcome, " + (data.user?.name || "");
+      location.replace(data.next || "./");
+    } catch (err) {
+      otpError(err.message); $("otpCode").select();
+      $("otpSubmit").disabled = false; $("otpSubmit").textContent = "Verify & sign in →";
+    }
+  };
+  $("otpResend").onclick = async () => {
+    $("otpResend").disabled = true; $("otpErr").hidden = true;
+    try {
+      const res = await fetch("api/login/otp/resend", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ challenge: otp.challenge }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Couldn't send a new code.");
+      showOtp(data, otp.from);
+      $("otpTo").textContent = "New code sent. " + $("otpTo").textContent;
+    } catch (err) { otpError(err.message); tickResend(); }
+  };
+  if (new URLSearchParams(location.search).has("expired")) {
+    $("noteText").textContent = "You were signed out after a few minutes without activity. Sign in again.";
+    $("note").hidden = false;
+  }
+
+  let codes = [], signupOn = false;
   fetch("api/auth-options").then((r) => r.json()).then((o) => {
+    codes = o.countryCodes || [];
+    const def = String(o.signIn?.countryCodeDefault || "91");
+    for (const c of codes) $("suCc").add(new Option(`${c.flag} +${c.dial}`, c.iso2));
+    const pick = codes.find((c) => c.dial === def);
+    if (pick) $("suCc").value = pick.iso2;
+    const sync = () => { const c = codes.find((x) => x.iso2 === $("suCc").value); $("suCc").title = c?.name || ""; $("suMobile").placeholder = c?.digits ? `${c.digits}-digit mobile number` : "Mobile number"; };
+    $("suCc").onchange = sync; sync();
     if (!o.allowSignup) return;
+    signupOn = true;
     $("tabs").hidden = false; $("toUpLine").hidden = false;
     if (location.hash === "#signup") showMode(true);
   }).catch(() => {});

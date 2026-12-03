@@ -254,6 +254,46 @@ public class NotifyService {
     }
   }
 
+  /**
+   * A sign-in code by WhatsApp, sent straight away so sign-in can say whether it went out. WhatsApp only delivers approved templates
+   * to people who haven't written to the business number in the last 24 hours, so the code goes through a template:
+   * whatsapp.otp-template (default the approved summary template), header whatsapp.otp-header, values whatsapp.otp-params
+   * from recipient (the account's name) and message (whatsapp.otp-text with {code}, {minutes}, {app}). Returns {ok, id} or {ok:false, error}.
+   */
+  public Map<String, Object> sendOtpWhatsApp(String number, String name, String code, int minutes) {
+    if (!whatsappReady()) return J.map("ok", false, "error", "WhatsApp is not set up on the server");
+    Map<String, String> v = new HashMap<>();
+    v.put("recipient", name == null || name.isBlank() ? "there" : name);
+    String text = prop("whatsapp.otp-text", "Your {app} sign-in code is {code}. It is valid for {minutes} minutes. Do not share it with anyone.")
+        .replace("{code}", code).replace("{minutes}", String.valueOf(minutes)).replace("{app}", "TelemuneSmartAi");
+    v.put("message", text);
+    v.put("brief", text);
+    v.put("code", code);
+    v.put("agent", "TelemuneSmartAi");
+    return whatsapp(prop("whatsapp.base-url", ""), number, prop("whatsapp.otp-template", prop("whatsapp.summary-template", "ai_message_summary")),
+        prop("whatsapp.otp-header", prop("whatsapp.summary-header", "Conversation Summary")), prop("whatsapp.otp-params", "recipient,message"), v, "sign-in code");
+  }
+
+  /** A sign-in code by email, sent straight away. Returns {ok} or {ok:false, error}. */
+  public Map<String, Object> sendOtpEmail(String to, String name, String code, int minutes) {
+    JavaMailSender sender = mail.getIfAvailable();
+    if (sender == null || !emailReady()) return J.map("ok", false, "error", "email is not set up on the server");
+    try {
+      SimpleMailMessage m = new SimpleMailMessage();
+      m.setFrom(prop("mail.from", prop("spring.mail.username", "")));
+      m.setTo(to);
+      m.setSubject("Your TelemuneSmartAi sign-in code: " + code);
+      m.setText("Hello " + (name == null || name.isBlank() ? "there" : name) + ",\n\nYour sign-in code is " + code + ". It is valid for " + minutes
+          + " minutes.\nIf you didn't try to sign in, ignore this email and change your password.\n\n—\nSent by TelemuneSmartAi");
+      sender.send(m);
+      log.info("Sign-in code emailed to {}", to);
+      return J.map("ok", true);
+    } catch (Exception e) {
+      log.warn("Sign-in code email to {} failed: {}", to, e.getMessage());
+      return J.map("ok", false, "error", "the email couldn't be sent");
+    }
+  }
+
   /** A calendar invitation by email (text + invite.ics, METHOD:REQUEST), for calendars that don't send invitations themselves. */
   public boolean sendInvite(String to, String subject, String text, String ics) {
     JavaMailSender sender = mail.getIfAvailable();

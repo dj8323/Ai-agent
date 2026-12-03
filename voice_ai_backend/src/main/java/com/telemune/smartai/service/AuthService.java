@@ -29,17 +29,40 @@ public class AuthService {
   public static final int ROLE_ADMIN = 1;
   public static final int ROLE_USER = 2;
   public static final String COOKIE = "tsa_session";
-  private static final String USER_COLS = "id, username, name, email, role_id, password_hash, password, must_change_password, disabled, signup_source, created_by, permissions, created_at, last_login_at";
+  private static final String USER_COLS = "id, username, name, email, country_code, msisdn, role_id, password_hash, password, must_change_password, disabled, signup_source, created_by, permissions, created_at, last_login_at";
   private static final Pattern USERNAME_RE = Pattern.compile("^[a-z0-9._-]{3,32}$");
   private static final Pattern EMAIL_RE = Pattern.compile("^[^\\s@]{1,64}@[^\\s@]{1,100}\\.[^\\s@]{2,}$");
   private static final SecureRandom RNG = new SecureRandom();
 
   private final Db db;
   private final AppConfigService config;
+  private final SignInService signIn;
 
-  public AuthService(Db db, AppConfigService config) {
+  public AuthService(Db db, AppConfigService config, SignInService signIn) {
     this.db = db;
     this.config = config;
+    this.signIn = signIn;
+  }
+
+  /**
+   * A mobile number: country code (must be in country_codes) + number (digits; a leading 0 is dropped; the country's length when known,
+   * else 6–15 digits). Returns {code, number}, or null when both are empty and not required.
+   */
+  public String[] phone(Object ccIn, Object numberIn, boolean required) {
+    String cc = J.str(ccIn).replaceAll("[^\\d]", "");
+    String n = J.str(numberIn).replaceAll("[^\\d]", "").replaceFirst("^0+", "");
+    if (n.isEmpty()) {
+      if (required) throw ApiException.bad("Enter your mobile number.");
+      return null;
+    }
+    if (cc.isEmpty()) cc = signIn.countryCodeDefault();
+    Map<String, Object> c = db.one("SELECT name, digits FROM country_codes WHERE dial_code = ? AND active = 1 ORDER BY sort_order LIMIT 1", cc);
+    if (c == null) throw ApiException.bad("Pick a country code from the list.");
+    if (n.startsWith(cc) && n.length() > (J.num(c.get("digits")) > 0 ? J.num(c.get("digits")) : 15)) n = n.substring(cc.length()); // typed with the code
+    long digits = J.num(c.get("digits"));
+    if (digits > 0 && n.length() != digits) throw ApiException.bad(c.get("name") + " mobile numbers have " + digits + " digits (you typed " + n.length() + ").");
+    if (n.length() < 6 || n.length() > 15) throw ApiException.bad("That mobile number doesn't look right.");
+    return new String[] {cc, n};
   }
 
   // ---------- passwords ----------
@@ -106,6 +129,7 @@ public class AuthService {
   public static Map<String, Object> publicUser(Map<String, Object> u) {
     if (u == null) return null;
     return J.map("id", u.get("id"), "username", u.get("username"), "name", u.get("name"), "email", u.get("email") == null ? "" : u.get("email"),
+        "countryCode", u.get("country_code") == null ? "" : u.get("country_code"), "msisdn", u.get("msisdn") == null ? "" : u.get("msisdn"),
         "role", J.num(u.get("role_id")), "disabled", J.bool(u.get("disabled")), "createdAt", J.iso(u.get("created_at")),
         "lastLoginAt", J.iso(u.get("last_login_at")), "mustChangePassword", J.bool(u.get("must_change_password")),
         "signupSource", u.get("signup_source"), "createdBy", u.get("created_by"), "permissions", J.parse(u.get("permissions")));
@@ -210,6 +234,7 @@ public class AuthService {
     if (weak != null) throw ApiException.bad(weak);
     String email = J.str(in.get("email")).toLowerCase();
     if (!email.isEmpty() && !EMAIL_RE.matcher(email).matches()) throw ApiException.bad("That email address doesn't look right.");
+    String[] mobile = phone(in.get("countryCode"), in.get("msisdn"), "self".equals(source)); // sign-up asks for it; admins may leave it empty
     if (db.one("SELECT id FROM users WHERE username = ?", username) != null) throw ApiException.bad("That username is already taken.");
     if (!email.isEmpty() && db.one("SELECT id FROM users WHERE email = ? AND deleted_at IS NULL", email) != null) {
       throw ApiException.bad("An account with that email already exists.");
@@ -219,8 +244,8 @@ public class AuthService {
     boolean bySuper = roleOf(creator) == ROLE_SUPER;
     if (!"self".equals(source) && J.num(in.get("role")) == ROLE_ADMIN && !bySuper) throw ApiException.forbidden("You can't create admins.");
     int role = "self".equals(source) ? ROLE_USER : J.num(in.get("role")) == ROLE_ADMIN ? ROLE_ADMIN : ROLE_USER;
-    db.exec("INSERT INTO users (id, username, name, email, role_id, password_hash, password, must_change_password, signup_source, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        id, username, name.isEmpty() ? username : name, email.isEmpty() ? null : email, role,
+    db.exec("INSERT INTO users (id, username, name, email, country_code, msisdn, role_id, password_hash, password, must_change_password, signup_source, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        id, username, name.isEmpty() ? username : name, email.isEmpty() ? null : email, mobile == null ? null : mobile[0], mobile == null ? null : mobile[1], role,
         hashPassword(String.valueOf(in.get("password"))), String.valueOf(in.get("password")), "self".equals(source) ? 0 : 1, source, creator == null ? null : creator.get("id"));
     if (in.get("permissions") instanceof Map<?, ?>) setPermissions(id, J.obj(in.get("permissions")), creator);
     return publicUser(getUser(id));
@@ -272,6 +297,10 @@ public class AuthService {
     }
     if (ch.containsKey("role")) db.exec("UPDATE users SET role_id = ? WHERE id = ?", J.num(ch.get("role")) == ROLE_ADMIN ? ROLE_ADMIN : ROLE_USER, id);
     if (ch.containsKey("disabled")) db.exec("UPDATE users SET disabled = ? WHERE id = ?", J.bool(ch.get("disabled")) ? 1 : 0, id);
+    if (ch.containsKey("msisdn") || ch.containsKey("countryCode")) {
+      String[] mobile = phone(ch.containsKey("countryCode") ? ch.get("countryCode") : u.get("country_code"), ch.containsKey("msisdn") ? ch.get("msisdn") : u.get("msisdn"), false);
+      db.exec("UPDATE users SET country_code = ?, msisdn = ? WHERE id = ?", mobile == null ? null : mobile[0], mobile == null ? null : mobile[1], id);
+    }
     boolean reset = false;
     if (ch.containsKey("password")) {
       String weak = checkPasswordStrength(ch.get("password"));
@@ -382,7 +411,20 @@ public class AuthService {
         username, ip, username, ip) >= 5;
   }
 
+  /** Password sign-in without a code step (no OTP channel on). */
   public Session login(Object usernameIn, Object password, boolean remember, String ip, String ua) {
+    Map<String, Object> u = checkCredentials(usernameIn, password, ip, ua);
+    noteAttempt((String) u.get("username"), (String) u.get("id"), ip, ua, true, remember ? "ok (remember me)" : "ok");
+    return startSession(u, remember, ip, ua);
+  }
+
+  /** A sign-in step for the sign-in log (and the lock after 5 failures): the code step of OTP sign-in. */
+  public void note(String username, String userId, String ip, String ua, boolean ok, String reason) {
+    noteAttempt(username, userId, ip, ua, ok, reason);
+  }
+
+  /** Lock check + username/password check (+ keeps both password columns in step). Returns the users row; throws when wrong. */
+  public Map<String, Object> checkCredentials(Object usernameIn, Object password, String ip, String ua) {
     String username = J.str(usernameIn).toLowerCase();
     if (tooMany(username, ip)) {
       noteAttempt(username, null, ip, ua, false, "locked");
@@ -405,8 +447,7 @@ public class AuthService {
       db.exec("UPDATE users SET password_hash = ?, password = ? WHERE id = ?", hashPassword(pw), pw, u.get("id"));
       log.info("Stored the password of {} in both columns (password + password_hash)", username);
     }
-    noteAttempt(username, (String) u.get("id"), ip, ua, true, remember ? "ok (remember me)" : "ok");
-    return startSession(u, remember, ip, ua);
+    return u;
   }
 
   public void logout(String token) {
@@ -417,9 +458,14 @@ public class AuthService {
   /** The signed-in user (public shape) for a session token, or null. */
   public Map<String, Object> userForToken(String token) {
     if (token == null || token.isEmpty()) return null;
-    Map<String, Object> u = db.one("SELECT u.id, u.username, u.name, u.email, u.role_id, u.must_change_password, u.disabled, u.signup_source, u.created_by, u.permissions, u.created_at, u.last_login_at "
+    int idle = signIn.sessionTimeoutMinutes(); // signed out after this many minutes without a request (0 = never)
+    Map<String, Object> u = db.one("SELECT u.id, u.username, u.name, u.email, u.country_code, u.msisdn, u.role_id, u.must_change_password, u.disabled, u.signup_source, u.created_by, u.permissions, u.created_at, u.last_login_at "
         + "FROM sessions s JOIN users u ON u.id = s.user_id "
-        + "WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP(3) AND u.disabled = 0 AND u.deleted_at IS NULL", sha(token));
+        + "WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP(3) AND u.disabled = 0 AND u.deleted_at IS NULL "
+        + "AND (? = 0 OR s.last_seen_at > UTC_TIMESTAMP(3) - INTERVAL ? MINUTE)", sha(token), idle, idle);
+    if (u == null) return null;
+    // still active: note the time (at most every 15 s, to keep writes low)
+    db.exec("UPDATE sessions SET last_seen_at = UTC_TIMESTAMP(3) WHERE token_hash = ? AND last_seen_at < UTC_TIMESTAMP(3) - INTERVAL 15 SECOND", sha(token));
     return withCreatorLimits(publicUser(u));
   }
 

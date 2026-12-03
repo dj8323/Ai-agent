@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS users (
   username             VARCHAR(64)  NOT NULL UNIQUE,
   name                 VARCHAR(60)  NOT NULL,
   email                VARCHAR(120) NULL,
+  country_code         VARCHAR(6)   NULL,                       -- dialling code, digits only (country_codes.dial_code), e.g. 91
+  msisdn               VARCHAR(20)  NULL,                       -- mobile number without the country code, digits only (sign-in codes by WhatsApp / SMS)
   role_id              TINYINT      NOT NULL DEFAULT 2,
   password_hash        VARCHAR(255) NOT NULL,
   password             VARCHAR(255) NULL,                 -- the real password; when set, sign-in checks this (edit it here to change a password)
@@ -46,9 +48,28 @@ CREATE TABLE IF NOT EXISTS sessions (
   user_agent   VARCHAR(255) NOT NULL DEFAULT '',
   created_at   DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   expires_at   DATETIME(3)  NOT NULL,
+  last_seen_at DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),   -- last request; idle longer than session_timeout_minutes = signed out
   INDEX idx_sessions_user (user_id),
   INDEX idx_sessions_expires (expires_at),
   CONSTRAINT fk_sessions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+-- One-time sign-in codes (OTP) waiting to be typed in. Only SHA-256 values are stored (challenge token, and token + code).
+-- otp_enabled_wp / _sms / _mail and test_otp_* in the backend application.properties decide how codes are sent.
+CREATE TABLE IF NOT EXISTS login_otps (
+  token_hash   CHAR(64)     NOT NULL PRIMARY KEY,
+  user_id      VARCHAR(16)  NOT NULL,
+  code_hash    CHAR(64)     NOT NULL,
+  purpose      VARCHAR(10)  NOT NULL DEFAULT 'login',     -- login | signup
+  remember     TINYINT(1)   NOT NULL DEFAULT 0,
+  sent_to      VARCHAR(200) NOT NULL DEFAULT '',          -- masked, e.g. WhatsApp +91 ••••••4039
+  attempts     INT          NOT NULL DEFAULT 0,
+  ip           VARCHAR(64)  NOT NULL DEFAULT '',
+  last_sent_at DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  expires_at   DATETIME(3)  NOT NULL,
+  created_at   DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  INDEX idx_login_otps_expires (expires_at),
+  CONSTRAINT fk_login_otps_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
 -- Shared app settings, one JSON document per section (branding, agent, models, speechToText, conversation,

@@ -37,7 +37,7 @@ public class ApiFilter extends OncePerRequestFilter {
   private static final Logger log = LoggerFactory.getLogger(ApiFilter.class);
   /** Requests slower than this are logged as WARN (chat streams and speech are long by nature, so they're left out). */
   private static final long SLOW_MS = 3000;
-  private static final Set<String> PUBLIC = Set.of("POST /api/login", "POST /api/signup", "POST /api/logout", "GET /api/auth-options", "GET /api/health");
+  private static final Set<String> PUBLIC = Set.of("POST /api/login", "POST /api/login/otp", "POST /api/login/otp/resend", "POST /api/signup", "POST /api/logout", "GET /api/auth-options", "GET /api/health");
 
   private final AuthService auth;
   private final AgentService agents;

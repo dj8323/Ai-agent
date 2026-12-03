@@ -157,15 +157,22 @@ Everyone must sign in, and each person sees only their own agents and calls; onl
 ### Signing in
 
 1. Enter username and password on the login page. Tick **Keep me signed in** to stay signed in for 30 days; otherwise the sign-in lasts 12 hours (both adjustable by the admin).
-2. Admins go to the dashboard, users go to their agents.
-3. Five wrong passwords for the same username from the same computer lock it for 5 minutes. Every attempt, successful or not, is recorded in the database (`login_attempts`) and listed for the admin.
-4. **Sign out** and **Change password** are in the user menu at the top right.
+2. **One-time code (OTP):** when a code channel is on (backend settings, category Sign-in & OTP), the page then asks for a 6-digit code.
+   It is sent by WhatsApp to the account's mobile number (`otp_enabled_wp=1`), by email (`otp_enabled_mail=1`) or by SMS
+   (`otp_enabled_sms=1`, not built yet), valid for 5 minutes. Five wrong codes end it; **Send a new code** works after 30 seconds.
+   In test mode (`test_otp_enabled=1`) nothing is sent and the code is `test_otp_pass` (123456). The sign-in finishes only after the right code.
+3. Admins go to the dashboard, users go to their agents.
+4. **Signed out when idle:** after `session_timeout_minutes` (5) without activity (mouse, keys, touch; a live call counts as activity), the page
+   warns 30 seconds before and then signs out ("You were signed out after a few minutes without activity"). A closed tab ends on the server after the same time.
+5. Five wrong passwords for the same username from the same computer lock it for 5 minutes. Every attempt, successful or not, is recorded in the database (`login_attempts`) and listed for the admin.
+6. **Sign out** and **Change password** are in the user menu at the top right.
 
 ### Creating an account (self sign-up)
 
 1. On the login page, open the **Create account** tab.
-2. Enter full name, a username (suggested from the name; 3–32 letters, numbers, dot, dash or underscore), an optional email and a password of at least 6 characters, twice.
-3. The new account is a **User** and is signed in straight away. It starts with **no agents**: the "Create your first agent" **guided tour** starts by itself, and the main page shows a **＋ Create my first agent** button.
+2. Enter full name, a username (suggested from the name; 3–32 letters, numbers, dot, dash or underscore), an optional email, the **mobile number**
+   (country code from the list, `country_code_default` = +91 picked first; the number must have the country's length, e.g. 10 digits for India) and a password of at least 6 characters, twice.
+3. With a code channel on, the code step follows (it also confirms the number). The new account is a **User** and is then signed in. It starts with **no agents**: the "Create your first agent" **guided tour** starts by itself, and the main page shows a **＋ Create my first agent** button.
 
 The admin can turn self sign-up off in **Admin dashboard → App settings**; the tab then disappears. At most 5 accounts can be created per computer per hour.
 

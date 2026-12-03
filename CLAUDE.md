@@ -90,7 +90,17 @@ at `/` or under e.g. `https://tryai.telemune.com/smart-ai/` with no edits when t
   (optionally `plain:<pw>`) also works and is copied into `password`. Accounts made before this get `password` at their next sign-in.
 - `/login.html` → POST `/api/login` → HttpOnly `tsa_session` cookie (`app_config.auth.sessionHours`, or `rememberDays`
   with "Keep me signed in"). The sessions table stores only the SHA-256 of the token.
-- **Self sign-up**: "Create account" tab → POST `/api/signup` → role 2, signed in. **New accounts start with no agents**
+- **Sign-in code (OTP) + idle sign-out (2026-12-03):** backend application.properties [Sign-in & OTP]: `otp_enabled_wp/_sms/_mail` (1/0/0),
+  `test_otp_enabled=1` + `test_otp_pass=123456` (nothing sent; channels not checked), `otp_valid_minutes` 5, `session_timeout_minutes` 5,
+  `country_code_default` 91 (`service/SignInService`, `publicSettings()` → `/api/auth-options.signIn` and `/api/config.signIn`). POST `/api/login`
+  → `AuthService.checkCredentials` → `{otp, challenge, sentTo}` (no cookie) → POST `/api/login/otp` {challenge, code} → `startSession`; `/api/login/otp/resend`
+  (30 s). `login_otps` table (SHA-256 only, 5 tries; wrong codes go into login_attempts → lock). WhatsApp code = `NotifyService.sendOtpWhatsApp` via
+  `whatsapp.otp-template` (default the approved ai_message_summary; real send tested 3 Dec); SMS not built. Mobile number: `users.country_code` + `msisdn`
+  (digits, no leading 0; `AuthService.phone()` checks country_codes + length), required at sign-up, optional in admin Add/Edit user (`#aCc/#aMobile`,
+  `#eCc/#eMobile`). Idle: `sessions.last_seen_at` (touched ≤ every 15 s in `userForToken`), and `public/session.js` (index + admin) signs out after the
+  same idle time (warning 30 s before, `window.tsaBusy` = live call, keep-alive `api/me?quiet=logs` each active minute) → `login.html?expired=1`.
+  Pages pick `country_code_default` first (`defIso()` in app.js). UAT finishes code steps with `test_otp_pass` (Session `raw` skips it).
+- **Self sign-up**: "Create account" tab (now with mobile number) → POST `/api/signup` → role 2 (then the code step when OTP is on), signed in. **New accounts start with no agents**
   (also admin-created users and the first admin): `AgentService.resolve()` returns null, the page shows the empty
   state (`body.no-agents`) and opens `#learn/first-agent`. Shown only while `app_config.auth.allowSignup` is true. 5 sign-ups per IP per hour (counted from activity_logs).
 - Roles: **1 = admin** (`/admin.html`: every user, agents, calls, recordings, activity log, sign-ins, app settings,
@@ -224,8 +234,9 @@ voice_ai_web/          ── frontend team ──
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/api/login`, `/api/logout` | sign in (username, password, remember) / out |
-| POST | `/api/signup` | self sign-up {name, username, email?, password, confirm, remember} |
+| POST | `/api/login`, `/api/logout` | sign in (username, password, remember; with OTP on → {otp, challenge, sentTo}) / out |
+| POST | `/api/login/otp`, `/api/login/otp/resend` | {challenge, code} → session cookie / a new code (after 30 s) |
+| POST | `/api/signup` | self sign-up {name, username, email?, countryCode, msisdn, password, confirm, remember} |
 | GET | `/api/auth-options`, `/api/health` | public: {allowSignup, appName, tagline} / {ok} |
 | GET | `/api/dashboard?days&agent&tz` | the user's dashboard: totals, previous period, daily by channel, heat, intents, endings, agents, upcoming, messages, recent |
 | GET / POST | `/api/me`, `/api/me/password` | who is signed in / change own password {current, next} |
@@ -462,7 +473,7 @@ Shown names ≠ hash routes: 📊 Insights = `#dashboard`, 💬 Conversations = 
 
 ## Testing tips
 
-- **UAT (2026-11-20, last run 2026-12-03: 70 passed, 0 failed, 2 skipped = AI):** `node uat/run-uat.mjs` = 72 API acceptance tests (MySQL settings read from
+- **UAT (2026-11-20, last run 2026-12-03: 76 passed, 0 failed, 2 skipped = AI):** `node uat/run-uat.mjs` = 78 API acceptance tests (MySQL settings read from
   `voice_ai_backend/application.properties`; SUP-01…06 need `UAT_SUPER_USER/PASS`) with its own tester accounts (`uat.*.<run>`, deleted at the
   end; `--keep`, `--cleanup <run|all>`, `--ai`, `UAT_SUPER_USER/PASS`). Plan, screen checks, manual cases, known issues and
   sign-off: `docs/TelemuneSmartAi-UAT.md` (+ PDF). Reports in `uat/reports/` (gitignored). Add a case there for every new feature.

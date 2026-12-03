@@ -17,7 +17,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { randomBytes } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ARGS = new Set(process.argv.slice(2));
@@ -41,12 +41,21 @@ function sql(q) {
   const args = ["-h", ENV.MYSQL_HOST || "127.0.0.1", "-P", ENV.MYSQL_PORT || "3306", "-u", ENV.MYSQL_USER || "root", "-N", "-B", ENV.MYSQL_DATABASE || "ai-agent", "-e", q];
   return execFileSync("mysql", args, { env: { ...process.env, MYSQL_PWD: ENV.MYSQL_PASSWORD || "" }, encoding: "utf8" }).trim();
 }
+const OTP_CODE = process.env.UAT_OTP || ENV.test_otp_pass || "123456";
 const lit = (s) => "'" + String(s).replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
 
 // ---------- HTTP with a cookie per tester ----------
 class Session {
-  constructor(name) { this.name = name; this.cookie = ""; }
+  constructor(name, raw = false) { this.name = name; this.cookie = ""; this.raw = raw; }
+  // Sign-in with a one-time code (OTP): when /api/login or /api/signup answers {otp: true}, the code step is finished here with
+  // test_otp_pass (test_otp_enabled=1 in the backend settings), so the tests read like a plain sign-in. raw = true skips that.
   async req(method, path, body, headers = {}) {
+    const r = await this.req1(method, path, body, headers);
+    if (this.raw || !r.json?.otp || !["/api/login", "/api/signup"].includes(path)) return r;
+    const v = await this.req1("POST", "/api/login/otp", { challenge: r.json.challenge, code: OTP_CODE });
+    return v.status === 200 ? { ...v, status: r.status } : v;
+  }
+  async req1(method, path, body, headers = {}) {
     const h = { ...headers };
     if (this.cookie) h.cookie = this.cookie;
     let payload;
@@ -98,7 +107,7 @@ const userId = (u) => sql(`SELECT id FROM users WHERE username = ${lit(u)} AND d
 async function signup(key, label) {
   const username = `uat.${key}.${RUN}`;
   const s = new Session(label);
-  const r = await s.post("/api/signup", { name: label, username, password: PASS, confirm: PASS });
+  const r = await s.post("/api/signup", { name: label, username, password: PASS, confirm: PASS, countryCode: "91", msisdn: "9" + String(Math.floor(1e8 + Math.random() * 9e8)) });
   if (r.status !== 200 && r.status !== 201) throw new Error(`sign-up of ${username} failed: ${r.status} ${r.text.slice(0, 120)}`);
   created.names.add(username); created.users.add(r.json.user.id);
   return { s, username, id: r.json.user.id };
@@ -469,6 +478,69 @@ async function main() {
     ok(sql(`SELECT password_hash FROM users WHERE id = ${lit(D.adminId)}`).startsWith("scrypt$"), "hash kept in step");
     eq((await s.post("/api/me/password", { current: next, next: PASS })).status, 200, "back to the tester password");
     eq(sql(`SELECT password FROM users WHERE id = ${lit(D.adminId)}`), PASS, "change saved in password");
+  });
+
+  // =====================================================================
+  section("8b. Sign-in code (OTP), idle sign-out, mobile numbers");
+  await test("OTP-01", "Sign-in settings are public: OTP on, idle minutes, default country code", async () => {
+    const o = (await new Session().get("/api/auth-options")).json;
+    ok(o.signIn && typeof o.signIn.otp === "boolean", "signIn settings");
+    ok(Number(o.signIn.sessionTimeoutMinutes) >= 0, "session timeout");
+    ok(/^\d+$/.test(o.signIn.countryCodeDefault), "default country code");
+    ok(o.countryCodes.some((c) => c.dial === o.signIn.countryCodeDefault), "default code is in the country list");
+    return `otp ${o.signIn.otp}${o.signIn.otpTest ? " (test code)" : ""} · ${o.signIn.sessionTimeoutMinutes} min · +${o.signIn.countryCodeDefault}`;
+  });
+  await test("OTP-02", "Sign-up asks for a valid mobile number", async () => {
+    const s = new Session("", true), base = { name: "UAT nomobile", username: `uat.nomob.${RUN}`, password: PASS, confirm: PASS };
+    eq((await s.post("/api/signup", base)).status, 400, "no number");
+    eq((await s.post("/api/signup", { ...base, countryCode: "91", msisdn: "98765" })).status, 400, "too short for India");
+    eq((await s.post("/api/signup", { ...base, countryCode: "999", msisdn: "9876543210" })).status, 400, "unknown country code");
+    eq(sql(`SELECT COUNT(*) FROM users WHERE username = ${lit(base.username)}`), "0", "no account made");
+  });
+  await test("OTP-03", "Password first, then the code: no session until the code is right", async () => {
+    const o = (await new Session().get("/api/auth-options")).json;
+    if (!o.signIn.otp) skip("no OTP channel is on");
+    if (!o.signIn.otpTest && !process.env.UAT_OTP) skip("real codes only (set test_otp_enabled=1 or UAT_OTP)");
+    const s = new Session("", true);
+    const r = await s.post("/api/login", { username: D.userName, password: PASS });
+    eq(r.status, 200, "password step"); eq(r.json.otp, true, "asks for a code"); eq(s.cookie, "", "no cookie yet");
+    eq((await s.get("/api/me")).status, 401, "not signed in yet");
+    const bad = await s.post("/api/login/otp", { challenge: r.json.challenge, code: "000000" === OTP_CODE ? "111111" : "000000" });
+    eq(bad.status, 401, "wrong code"); ok(/tries left/.test(bad.json.error), "tries left shown");
+    eq((await s.post("/api/login/otp/resend", { challenge: r.json.challenge })).status, 429, "resend too soon");
+    const good = await s.post("/api/login/otp", { challenge: r.json.challenge, code: OTP_CODE });
+    eq(good.status, 200, "right code"); ok(s.cookie, "cookie set");
+    eq((await s.get("/api/me")).status, 200, "signed in");
+    eq((await s.post("/api/login/otp", { challenge: r.json.challenge, code: OTP_CODE })).status, 400, "a code works only once");
+  });
+  await test("OTP-04", "Five wrong codes end the code", async () => {
+    const o = (await new Session().get("/api/auth-options")).json;
+    if (!o.signIn.otp) skip("no OTP channel is on");
+    const s = new Session("", true);
+    const r = await s.post("/api/login", { username: D.userName, password: PASS });
+    let last;
+    for (let i = 0; i < 5; i++) last = await s.post("/api/login/otp", { challenge: r.json.challenge, code: "00000" + i === OTP_CODE ? "999999" : "00000" + i });
+    eq(last.status, 429, "fifth wrong code");
+    eq((await s.post("/api/login/otp", { challenge: r.json.challenge, code: OTP_CODE })).status, 400, "the right code no longer works");
+    eq(sql(`SELECT COUNT(*) FROM login_attempts WHERE username = ${lit(D.userName)} AND success = 0 AND reason = 'wrong code'`) >= "4", true, "wrong codes count toward the sign-in lock");
+    sql(`DELETE FROM login_attempts WHERE username = ${lit(D.userName)} AND success = 0`); // unlock the tester for the next tests
+  });
+  await test("OTP-05", "Idle sign-out: a session unused for longer than session_timeout_minutes ends", async () => {
+    const o = (await new Session().get("/api/auth-options")).json;
+    const min = Number(o.signIn.sessionTimeoutMinutes);
+    if (!min) skip("session_timeout_minutes = 0 (off)");
+    const s = new Session(); eq((await s.post("/api/login", { username: D.userName, password: PASS })).status, 200, "sign-in");
+    eq((await s.get("/api/me")).status, 200, "active");
+    const hash = createHash("sha256").update(s.cookie.replace(/^tsa_session=/, "")).digest("hex");
+    sql(`UPDATE sessions SET last_seen_at = UTC_TIMESTAMP(3) - INTERVAL ${min + 1} MINUTE WHERE token_hash = ${lit(hash)}`);
+    eq((await s.get("/api/me")).status, 401, `signed out after ${min} idle minutes`);
+  });
+  await test("OTP-06", "Mobile number: saved at sign-up, shown in /api/me, changed by an admin", async () => {
+    const me = (await S.user.get("/api/me")).json.user;
+    eq(me.countryCode, "91", "country code"); ok(/^\d{10}$/.test(me.msisdn), "10-digit number");
+    eq((await S.admin.patch(`/api/admin/users/${D.userId}`, { countryCode: "91", msisdn: "123" })).status, 400, "bad number refused");
+    eq((await S.admin.patch(`/api/admin/users/${D.userId}`, { countryCode: "91", msisdn: "09876543210" })).status, 200, "admin change");
+    eq(sql(`SELECT CONCAT(country_code, ' ', msisdn) FROM users WHERE id = ${lit(D.userId)}`), "91 9876543210", "stored without the leading 0");
   });
 
   // =====================================================================

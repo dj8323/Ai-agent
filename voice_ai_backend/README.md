@@ -69,6 +69,26 @@ history, calendar, emergency, auth. It is filled from `src/main/resources/defaul
 admin dashboard (App settings), SuperAdmin → 🗄 Server, or with `PUT /api/admin/config/<section>`. There is no
 `config.json` any more.
 
+## Sign-in code (OTP), idle sign-out, mobile numbers
+
+Category **Sign-in & OTP** in `application.properties` (1 = on, 0 = off; restart the backend after a change):
+
+| Key | Default | What it does |
+|---|---|---|
+| `otp_enabled_wp` | 1 | Code by WhatsApp to the account's mobile number (`users.country_code` + `users.msisdn`), through `whatsapp.otp-template` (default the approved `ai_message_summary`; `whatsapp.otp-header/-params/-text`) |
+| `otp_enabled_sms` | 0 | Code by SMS: not built yet (needs the SMS gateway's format); turning it on alone makes sign-in fail with a clear message |
+| `otp_enabled_mail` | 0 | Code by email to `users.email` (needs Email (SMTP)) |
+| `test_otp_enabled` / `test_otp_pass` | 1 / 123456 | Test mode: nothing is sent, the code is `test_otp_pass`; the channels are not checked. **Set 0 on a live server.** |
+| `otp_valid_minutes` | 5 | How long a code works |
+| `session_timeout_minutes` | 5 | Signed out after this many minutes without a request (0 = never); the pages (`session.js`) sign out after the same idle time |
+| `country_code_default` | 91 | The country code picked first in every country list |
+
+Flow: POST `/api/login` {username, password} → with OTP on `{otp: true, challenge, sentTo[]}` and no cookie → POST `/api/login/otp`
+{challenge, code} → session cookie. POST `/api/login/otp/resend` {challenge} (after 30 s). Sign-up (POST `/api/signup`, now with
+`countryCode` + `msisdn`, required) answers the same way. Codes live in `login_otps` (SHA-256 only, 5 tries). Wrong codes count toward the
+5-failures sign-in lock. If no channel could send (e.g. no mobile number on the account) sign-in answers 503 with the reason.
+`sessions.last_seen_at` is updated on requests (at most every 15 s). Code: `service/SignInService`, `NotifyService.sendOtpWhatsApp/sendOtpEmail`.
+
 ## SuperAdmin (role 0)
 
 Roles: **0 SuperAdmin** · 1 admin · 2 user. The SuperAdmin is created on the server only, never from the browser:

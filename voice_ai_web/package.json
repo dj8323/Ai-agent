@@ -7,6 +7,6 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "start": "./run.sh",
-    "check": "node --check server.js && node --check config.js && node --check public/app.js && node --check public/admin.js && node --check public/motion.js"
+    "check": "node --check server.js && node --check config.js && node --check public/app.js && node --check public/admin.js && node --check public/motion.js && node --check public/session.js && node --check public/dashboard.js"
   }
 }

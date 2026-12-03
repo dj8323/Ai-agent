@@ -17,9 +17,11 @@ feature is added.
 
 **Verdict:** ready for use. The 4 skipped cases should be run once by the SuperAdmin before a production release (section 3.3).
 
-**Latest automated run (3 Dec 2026, run `120306378cdc`, with the SuperAdmin sign-in):** 72 cases, **70 passed, 0 failed,
+**Latest automated run (3 Dec 2026, run `120307091e98`, with the SuperAdmin sign-in, test OTP on):** 78 cases, **76 passed, 0 failed,
 2 skipped** (AI-01, AI-02: cost OpenAI tokens). New since the first run: SUP-03 … SUP-07 (live logs, web app settings, database
-console, typed password re-hashed) and WEB-06 (relative addresses, so the app works under a folder).
+console, typed password re-hashed), WEB-06 (relative addresses, so the app works under a folder) and OTP-01 … OTP-06 (sign-in code,
+idle sign-out, mobile numbers). With `test_otp_enabled=1` the script finishes every code step with `test_otp_pass` (or `UAT_OTP`).
+WhatsApp code delivery was checked by hand on 3 Dec (gateway accepted, message id returned).
 
 
 ## 2. Scope
@@ -143,6 +145,12 @@ Result of run `11201113b338` on 20 Nov 2026; the SuperAdmin cases and WEB-06 fro
 | SUP-05 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | Database: tables, a page of rows, and SQL | ✅ PASS | 2 Dec; DELETE without WHERE → 409, two statements → 400, admin → 404 |
 | SUP-06 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | A password typed into password_hash works and is stored hashed (and in password) | ✅ PASS | 3 Dec; both by the console and by hand in SQL |
 | SUP-07 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | The real password is kept in users.password and can be changed there | ✅ PASS | 3 Dec; runs without a SuperAdmin sign-in too |
+| OTP-01 | Sign-in code (OTP), idle sign-out, mobile numbers | Sign-in settings are public: OTP on, idle minutes, default country code | ✅ PASS | 3 Dec |
+| OTP-02 | Sign-in code (OTP), idle sign-out, mobile numbers | Sign-up asks for a valid mobile number | ✅ PASS | 3 Dec; none / too short / unknown code → 400 |
+| OTP-03 | Sign-in code (OTP), idle sign-out, mobile numbers | Password first, then the code: no session until the code is right | ✅ PASS | 3 Dec; wrong code 401, resend too soon 429, code works once |
+| OTP-04 | Sign-in code (OTP), idle sign-out, mobile numbers | Five wrong codes end the code | ✅ PASS | 3 Dec; wrong codes count toward the 5-minute lock |
+| OTP-05 | Sign-in code (OTP), idle sign-out, mobile numbers | Idle sign-out after session_timeout_minutes | ✅ PASS | 3 Dec |
+| OTP-06 | Sign-in code (OTP), idle sign-out, mobile numbers | Mobile number saved at sign-up, shown in /api/me, changed by an admin | ✅ PASS | 3 Dec |
 | WEB-01 | Web app (pages, files, proxy) | Signed out, the main page goes to the login page | ✅ PASS |  |
 | WEB-02 | Web app (pages, files, proxy) | Login page and the shared scripts load | ✅ PASS |  |
 | WEB-03 | Web app (pages, files, proxy) | The API works through the web app (same origin) | ✅ PASS |  |

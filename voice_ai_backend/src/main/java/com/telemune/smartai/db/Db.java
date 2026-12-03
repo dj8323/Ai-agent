@@ -57,6 +57,9 @@ public class Db {
       log.info("Renamed column users.password_plain to users.password");
     }
     addColumn("users", "password", "VARCHAR(255) NULL AFTER password_hash");
+    addColumn("users", "country_code", "VARCHAR(6) NULL AFTER email");
+    addColumn("users", "msisdn", "VARCHAR(20) NULL AFTER country_code");
+    addColumn("sessions", "last_seen_at", "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) AFTER expires_at");
     // Fill it where the real password is known: a plain value typed into password_hash by hand (scrypt hashes can't be turned back).
     int filled = jdbc.update("UPDATE users SET `password` = IF(password_hash LIKE 'plain:%', SUBSTRING(password_hash, 7), password_hash) "
         + "WHERE (`password` IS NULL OR `password` = '') AND password_hash <> '' AND password_hash NOT LIKE 'scrypt$%'");

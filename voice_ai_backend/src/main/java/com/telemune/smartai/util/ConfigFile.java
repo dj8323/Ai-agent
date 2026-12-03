@@ -34,6 +34,11 @@ public final class ConfigFile {
       new Category("OpenAI", "Key from https://platform.openai.com/api-keys; optional model overrides.", k -> k.startsWith("OPENAI_")),
       new Category("Accounts & security", "SUPERADMIN_*: creates the SuperAdmin (role 0) on start; delete the password line after the first sign-in. "
           + "CALENDAR_TOKEN_KEY encrypts calendar sign-ins (made automatically; keep it).", k -> k.startsWith("SUPERADMIN_") || k.equals("CALENDAR_TOKEN_KEY")),
+      new Category("Sign-in & OTP", "1 = on, 0 = off. A one-time code is sent on every channel that is on (WhatsApp to the account's mobile number, "
+          + "email to its address); sign-in finishes when the code is typed in. test_otp_enabled=1: no code is sent, test_otp_pass is the code. "
+          + "session_timeout_minutes: signed out after that many minutes without activity (0 = never). country_code_default: the country code "
+          + "picked first everywhere (91 = India).",
+          k -> k.startsWith("otp_") || k.startsWith("test_otp_") || k.equals("session_timeout_minutes") || k.equals("country_code_default")),
       new Category("Logging", "logs/backend.log (everything) and logs/error.log (problems). DEBUG = full detail (caller words, SQL), INFO = less.",
           k -> k.matches("LOG_LEVEL|SQL_LOG|LOG_DIR")),
       new Category("Speech: AWS", "Polly voices and Transcribe listening.", k -> k.startsWith("aws.")),

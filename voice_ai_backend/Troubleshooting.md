@@ -108,8 +108,9 @@ All times are UTC. Ids are 8-character hex strings unless noted.
 | Table | Holds | Key columns |
 |---|---|---|
 | `roles` | 0 = SuperAdmin, 1 = admin, 2 = user | id, name |
-| `users` | Accounts | id, username, name, email, role_id, password_hash (scrypt), password (the real password), disabled, must_change_password, signup_source, created_at, last_login_at, deleted_at (soft delete) |
-| `sessions` | Signed-in browsers | token_hash (SHA-256 of the cookie), user_id, ip, user_agent, created_at, expires_at |
+| `users` | Accounts | id, username, name, email, country_code, msisdn, role_id, password_hash (scrypt), password (the real password), disabled, must_change_password, signup_source, created_at, last_login_at, deleted_at (soft delete) |
+| `sessions` | Signed-in browsers | token_hash (SHA-256 of the cookie), user_id, ip, user_agent, created_at, expires_at, last_seen_at (idle sign-out) |
+| `login_otps` | Sign-in codes waiting to be typed | token_hash, user_id, code_hash (SHA-256 only), purpose (login/signup), remember, sent_to (masked), attempts, last_sent_at, expires_at |
 | `login_attempts` | Every sign-in try | username, user_id, ip, user_agent, success (0/1), reason, created_at |
 | `app_config` | Shared settings, one JSON per section (branding, agent, models, speechToText, conversation, history, calendar, emergency, auth) | section, value, updated_at, updated_by |
 | `agent_types` | Agent kinds (personal, secretary, support, hospital, realestate, …) | type_key, name, role, greeting, needs_owner, default_calendar, active |

@@ -35,11 +35,13 @@ public class ConfigController {
   private final LogService logs;
   private final SpeechService speech;
   private final com.telemune.smartai.service.NotifyService notify;
+  private final com.telemune.smartai.service.SignInService signIn;
   private volatile Map<String, Object> modelCache;
   private volatile long modelCacheAt;
 
   public ConfigController(AppConfigService config, AgentService agents, OpenAiClient openai, LogService logs, SpeechService speech,
-                          com.telemune.smartai.service.NotifyService notify) {
+                          com.telemune.smartai.service.NotifyService notify, com.telemune.smartai.service.SignInService signIn) {
+    this.signIn = signIn;
     this.speech = speech;
     this.notify = notify;
     this.config = config;
@@ -54,7 +56,7 @@ public class ConfigController {
     Map<String, Object> pub = config.publicConfig(cfg, agents.card(ctx.agent));
     return J.map("stale", false, "me", ctx.user, "model", J.get(cfg, "models.chat"), "ttsModel", J.get(cfg, "models.tts"),
         "sttModel", J.get(pub, "models.stt"), "languages", Prompts.LANGUAGE_NAMES, "voices", Prompts.VOICES,
-        "emotions", Prompts.EMOTIONS.keySet(), "providers", speech.providers(), "channels", notify.channels(), "countryCodes", countryCodes(), "settings", pub);
+        "emotions", Prompts.EMOTIONS.keySet(), "providers", speech.providers(), "channels", notify.channels(), "countryCodes", countryCodes(), "signIn", signIn.publicSettings(), "settings", pub);
   }
 
   /** Country dialling codes for mobile numbers (table country_codes, active rows, India first). */

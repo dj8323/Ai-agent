@@ -333,6 +333,7 @@ function openEdit(u) {
   state.editing = u;
   $("edTitle").textContent = `✏️ Edit ${u.name}`;
   $("eName").value = u.name || ""; $("eUser").value = u.username; $("eEmail").value = u.email || "";
+  $("eCc").value = u.countryCode || cc.def; $("eMobile").value = u.msisdn || "";
   $("eRole").value = String(u.role === 1 ? 1 : 2); $("eStatus").value = u.disabled ? "off" : "on";
   const me = u.id === state.me.id;
   $("eRole").disabled = me || !isSuper() || u.role === 0; // only the SuperAdmin changes roles; never its own
@@ -343,6 +344,20 @@ function openEdit(u) {
   openD("editDialog");
   setTimeout(() => $("eName").focus(), 30);
 }
+// ---------- mobile numbers (country_codes; country_code_default from the backend settings) ----------
+const cc = { list: [], def: "91" };
+fetch("api/auth-options").then((r) => r.json()).then((o) => {
+  cc.list = o.countryCodes || []; cc.def = String(o.signIn?.countryCodeDefault || "91");
+  for (const id of ["aCc", "eCc"]) for (const c of cc.list) $(id).add(new Option(`${c.flag} +${c.dial}`, c.dial));
+  $("aCc").value = cc.def; $("eCc").value = cc.def;
+}).catch(() => {});
+function mobileOf(sel, input) {
+  const n = input.value.replace(/[^\d]/g, "").replace(/^0+/, "");
+  if (!n) return { countryCode: "", msisdn: "" };
+  const c = cc.list.find((x) => x.dial === sel.value);
+  if (c?.digits && n.length !== c.digits) return { error: `${c.name} mobile numbers have ${c.digits} digits (you typed ${n.length}).` };
+  return { countryCode: sel.value, msisdn: n };
+}
 $("eReset").onclick = () => { closeD("editDialog"); userAction(state.editing, "reset"); };
 $("editForm").onsubmit = async (e) => {
   e.preventDefault();
@@ -350,6 +365,9 @@ $("editForm").onsubmit = async (e) => {
   if ($("eName").value.trim() !== (u.name || "")) ch.name = $("eName").value.trim();
   if ($("eUser").value.trim().toLowerCase() !== u.username) ch.username = $("eUser").value.trim().toLowerCase();
   if ($("eEmail").value.trim() !== (u.email || "")) ch.email = $("eEmail").value.trim();
+  const mob = mobileOf($("eCc"), $("eMobile"));
+  if (mob.error) { $("eErr").textContent = mob.error; return; }
+  if (mob.msisdn !== (u.msisdn || "") || (mob.msisdn && mob.countryCode !== (u.countryCode || ""))) { ch.countryCode = mob.countryCode; ch.msisdn = mob.msisdn; }
   if (!$("eRole").disabled && Number($("eRole").value) !== (u.role === 1 ? 1 : 2)) ch.role = Number($("eRole").value);
   if (!$("eStatus").disabled && ($("eStatus").value === "off") !== !!u.disabled) ch.disabled = $("eStatus").value === "off";
   const acc = readAccess(u);
@@ -367,7 +385,7 @@ $("editForm").onsubmit = async (e) => {
 // ---------- add user / reset password ----------
 $("addUserBtn").onclick = () => openAdd(2);
 function openAdd(role) {
-  $("addForm").reset();
+  $("addForm").reset(); $("aCc").value = cc.def;
   $("aRole").querySelector('[value="1"]').hidden = !isSuper();
   $("aRole").value = String(isSuper() ? role : 2);
   $("addTitle").textContent = role === 1 ? "＋ Add admin" : "＋ Add user";
@@ -382,8 +400,10 @@ $("aName").addEventListener("input", () => {
 $("aUser").addEventListener("input", () => ($("aUser").dataset.touched = "1"));
 $("addForm").onsubmit = async (e) => {
   e.preventDefault();
+  const mob = mobileOf($("aCc"), $("aMobile"));
+  if (mob.error) { $("aErr").textContent = mob.error; return; }
   try {
-    const u = await api("api/admin/users", { method: "POST", body: JSON.stringify({ name: $("aName").value, username: $("aUser").value, email: $("aEmail").value.trim(), password: $("aPass").value, role: Number($("aRole").value) }) });
+    const u = await api("api/admin/users", { method: "POST", body: JSON.stringify({ name: $("aName").value, username: $("aUser").value, email: $("aEmail").value.trim(), password: $("aPass").value, role: Number($("aRole").value), countryCode: mob.countryCode, msisdn: mob.msisdn }) });
     closeD("addDialog");
     await navigator.clipboard?.writeText(`Username: ${u.username}\nPassword: ${$("aPass").value}`).catch(() => {});
     toast(`✓ ${u.name} added. Sign-in details copied; share them privately.`);

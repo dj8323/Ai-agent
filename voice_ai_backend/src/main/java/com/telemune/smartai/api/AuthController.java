@@ -4,6 +4,7 @@ import com.telemune.smartai.service.AgentService;
 import com.telemune.smartai.service.AppConfigService;
 import com.telemune.smartai.service.AuthService;
 import com.telemune.smartai.service.LogService;
+import com.telemune.smartai.service.SignInService;
 import com.telemune.smartai.util.J;
 import com.telemune.smartai.web.ApiException;
 import com.telemune.smartai.web.Ctx;
@@ -25,8 +26,10 @@ public class AuthController {
   private final AgentService agents;
   private final AppConfigService config;
   private final LogService logs;
+  private final SignInService signIn;
 
-  public AuthController(AuthService auth, AgentService agents, AppConfigService config, LogService logs) {
+  public AuthController(AuthService auth, AgentService agents, AppConfigService config, LogService logs, SignInService signIn) {
+    this.signIn = signIn;
     this.auth = auth;
     this.agents = agents;
     this.config = config;
@@ -42,22 +45,67 @@ public class AuthController {
   Map<String, Object> options() {
     Map<String, Object> cfg = config.app();
     return J.map("allowSignup", J.bool(J.get(cfg, "auth.allowSignup")), "appName", J.get(cfg, "branding.appName"), "tagline", J.get(cfg, "branding.tagline"),
-        "theme", J.map("name", J.get(cfg, "branding.theme.name"), "motion", J.get(cfg, "branding.theme.motion"))); // site theme (themes.js)
+        "theme", J.map("name", J.get(cfg, "branding.theme.name"), "motion", J.get(cfg, "branding.theme.motion")), // site theme (themes.js)
+        "signIn", signIn.publicSettings(), // OTP step, idle sign-out, default country code
+        "countryCodes", config.countryCodes()); // for the sign-up mobile number
   }
 
+  /**
+   * Username + password. With an OTP channel on (otp_enabled_wp / _sms / _mail, or test_otp_enabled), no session yet: a code goes out and
+   * the answer is {otp: true, challenge, sentTo[]}; POST /api/login/otp {challenge, code} then finishes the sign-in.
+   */
   @PostMapping("/api/login")
   ResponseEntity<Map<String, Object>> login(@RequestBody(required = false) Map<String, Object> body, @RequestAttribute("ctx") Ctx ctx, HttpServletRequest req) {
     Map<String, Object> b = body == null ? Map.of() : body;
     String username = J.str(b.get("username"), 64).toLowerCase();
+    String ua = req.getHeader("User-Agent");
     try {
-      AuthService.Session s = auth.login(b.get("username"), b.get("password"), J.bool(b.get("remember")), ctx.ip, req.getHeader("User-Agent"));
-      logs.activity(ctx, "auth.login", username, J.map("remember", J.bool(b.get("remember"))), (String) s.user().get("id"), username);
-      return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, AuthService.sessionCookie(s.token(), s.maxAge()))
-          .body(J.map("ok", true, "user", s.user(), "next", AuthService.isStaff(s.user().get("role")) ? "admin.html" : "./")); // relative: works at / and under a folder
+      if (!signIn.required()) {
+        AuthService.Session s = auth.login(b.get("username"), b.get("password"), J.bool(b.get("remember")), ctx.ip, ua);
+        logs.activity(ctx, "auth.login", username, J.map("remember", J.bool(b.get("remember"))), (String) s.user().get("id"), username);
+        return signedIn(s, 200);
+      }
+      Map<String, Object> u = auth.checkCredentials(b.get("username"), b.get("password"), ctx.ip, ua);
+      Map<String, Object> r = signIn.start(u, J.bool(b.get("remember")), ctx.ip, "login");
+      auth.note(username, (String) u.get("id"), ctx.ip, ua, true, "password ok, code sent");
+      logs.activity(ctx, "auth.otp_sent", username, J.map("sentTo", r.get("sentTo"), "test", r.get("test")), (String) u.get("id"), username);
+      return ResponseEntity.ok(r);
     } catch (ApiException e) {
       logs.activity(ctx, "auth.login_failed", username, J.map("reason", e.getMessage()), null, username);
       throw e;
     }
+  }
+
+  /** The code from WhatsApp / SMS / email (or the test code): finishes the sign-in (or sign-up) and sets the session cookie. */
+  @PostMapping("/api/login/otp")
+  ResponseEntity<Map<String, Object>> loginCode(@RequestBody(required = false) Map<String, Object> body, @RequestAttribute("ctx") Ctx ctx, HttpServletRequest req) {
+    Map<String, Object> b = body == null ? Map.of() : body;
+    String ua = req.getHeader("User-Agent");
+    SignInService.Check c = signIn.verify(J.str(b.get("challenge")), J.str(b.get("code")));
+    String username = c.user() == null ? "" : J.str(c.user().get("username"));
+    String userId = c.user() == null ? null : (String) c.user().get("id");
+    if (!c.ok()) {
+      if (c.user() != null) auth.note(username, userId, ctx.ip, ua, false, J.str(c.error(), 80).startsWith("That code is wrong") ? "wrong code" : J.str(c.error(), 80));
+      logs.activity(ctx, "auth.otp_failed", username, J.map("reason", c.error()), userId, username);
+      throw new ApiException(c.status(), c.error());
+    }
+    auth.note(username, userId, ctx.ip, ua, true, c.remember() ? "ok, code (remember me)" : "ok, code");
+    AuthService.Session s = auth.startSession(auth.getUser(userId), c.remember(), ctx.ip, ua);
+    logs.activity(ctx, "signup".equals(c.purpose()) ? "auth.signup_verified" : "auth.login", username, J.map("remember", c.remember(), "otp", true), userId, username);
+    return signedIn(s, 200);
+  }
+
+  /** A new code for the same sign-in (at most every 30 seconds). */
+  @PostMapping("/api/login/otp/resend")
+  Map<String, Object> resendCode(@RequestBody(required = false) Map<String, Object> body, @RequestAttribute("ctx") Ctx ctx) {
+    Map<String, Object> r = signIn.resend(J.str((body == null ? Map.<String, Object>of() : body).get("challenge")));
+    logs.activity(ctx, "auth.otp_resent", "", J.map("sentTo", r.get("sentTo")), null, null);
+    return r;
+  }
+
+  private ResponseEntity<Map<String, Object>> signedIn(AuthService.Session s, int status) {
+    return ResponseEntity.status(status).header(HttpHeaders.SET_COOKIE, AuthService.sessionCookie(s.token(), s.maxAge()))
+        .body(J.map("ok", true, "user", s.user(), "next", AuthService.isStaff(s.user().get("role")) ? "admin.html" : "./")); // relative: works at / and under a folder
   }
 
   /** Self sign-up (role 2). Max 5 new accounts per IP per hour. Can be switched off: app_config.auth.allowSignup. */
@@ -67,10 +115,19 @@ public class AuthController {
     if (auth.recentSignups(ctx.ip) >= 5) throw new ApiException(429, "Too many new accounts from here. Try again later.");
     Map<String, Object> b = body == null ? Map.of() : body;
     if (!J.str(b.get("password")).equals(J.str(b.get("confirm")))) throw ApiException.bad("The passwords don't match.");
-    Map<String, Object> user = auth.createUser(J.map("username", b.get("username"), "name", b.get("name"), "email", b.get("email"), "password", b.get("password")), "self");
-    AuthService.Session s = auth.startSession(user, J.bool(b.get("remember")), ctx.ip, req.getHeader("User-Agent"));
-    logs.activity(ctx, "auth.signup", (String) user.get("username"), J.map("name", user.get("name"), "email", J.blank(user.get("email")) ? null : user.get("email")),
+    Map<String, Object> user = auth.createUser(J.map("username", b.get("username"), "name", b.get("name"), "email", b.get("email"), "password", b.get("password"),
+        "countryCode", b.get("countryCode"), "msisdn", b.get("msisdn")), "self");
+    logs.activity(ctx, "auth.signup", (String) user.get("username"), J.map("name", user.get("name"), "email", J.blank(user.get("email")) ? null : user.get("email"),
+        "mobile", J.blank(user.get("msisdn")) ? null : "+" + user.get("countryCode") + " …" + J.str(user.get("msisdn")).substring(Math.max(0, J.str(user.get("msisdn")).length() - 4))),
         (String) user.get("id"), (String) user.get("username"));
+    if (signIn.required()) { // the account exists; the code confirms the number and finishes the sign-in
+      try {
+        return ResponseEntity.status(201).body(signIn.start(auth.getUser((String) user.get("id")), J.bool(b.get("remember")), ctx.ip, "signup"));
+      } catch (ApiException e) {
+        throw new ApiException(e.status, "Your account was created, but " + Character.toLowerCase(e.getMessage().charAt(0)) + e.getMessage().substring(1));
+      }
+    }
+    AuthService.Session s = auth.startSession(user, J.bool(b.get("remember")), ctx.ip, req.getHeader("User-Agent"));
     return ResponseEntity.status(201).header(HttpHeaders.SET_COOKIE, AuthService.sessionCookie(s.token(), s.maxAge()))
         .body(J.map("ok", true, "user", s.user(), "next", "./"));
   }

@@ -203,6 +203,11 @@ function showStaleServer() {
   document.body.prepend(b);
 }
 
+/** The country picked first in every country list (country_code_default in the backend settings, 91 = India). */
+const defIso = () => state.defaultIso || "IN";
+/** For session.js: a live call or speech counts as activity (no sign-out while the caller talks). */
+window.tsaBusy = () => state.inCall || !!state.playing;
+
 async function loadConfig() {
   const c = await fetch("api/config").then((r) => r.json());
   setupUserMenu(c.me);
@@ -211,8 +216,10 @@ async function loadConfig() {
   state.providers = c.providers;
   state.channels = c.channels || {};
   state.countryCodes = (c.countryCodes || []).map((x, i) => ({ ...x, sort: i }));
+  // country_code_default (backend application.properties, 91): the country picked first in every list
+  state.defaultIso = state.countryCodes.find((x) => x.dial === String(c.signIn?.countryCodeDefault || "91"))?.iso2 || "IN";
   fillCc($("waCc")); fillCc($("nfWaCc")); fillEmgCc($("emgCc"), $("emgVia").value);
-  fillHolidayCountries($("avHolCountry"), $("avHolCountry").value || "IN"); fillHolidayCountries($("naHolCountry"), "IN");
+  fillHolidayCountries($("avHolCountry"), $("avHolCountry").value || defIso()); fillHolidayCountries($("naHolCountry"), defIso());
   const cfg = c.settings || {};
   Object.assign(SETTINGS, cfg);
   Object.assign(CONFIG, cfg.conversation || {});
@@ -376,7 +383,7 @@ function fillHolidayCountries(sel, iso) {
   if (sel.options.length <= 1) { sel.innerHTML = ""; for (const c of state.countryCodes || []) sel.add(new Option(`${c.flag} ${c.name}`, c.iso2)); }
   if (iso && [...sel.options].some((o) => o.value === iso)) sel.value = iso;
 }
-$("avHol").addEventListener("change", () => { fillHolidayCountries($("avHolCountry"), $("avHolCountry").value || "IN"); renderAvailability(); markDirty(); });
+$("avHol").addEventListener("change", () => { fillHolidayCountries($("avHolCountry"), $("avHolCountry").value || defIso()); renderAvailability(); markDirty(); });
 $("avHolCountry").addEventListener("change", () => { renderAvailability(); markDirty(); });
 $("avOffAdd").addEventListener("click", () => {
   const d = $("avOffDate").value;
@@ -416,7 +423,7 @@ function dayRanges(days) {
 const fmtClock = (hhmm) => { const [h, m] = String(hhmm || "0:0").split(":").map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
 function availabilityPlan() {
   const note = $("avNote").value.trim();
-  const holidays = { on: $("avHol").checked, country: $("avHolCountry").value || "IN" };
+  const holidays = { on: $("avHol").checked, country: $("avHolCountry").value || defIso() };
   const offDates = av.offDates.filter((d) => d >= todayIso());
   if (!av.days.length && !note && !holidays.on && !offDates.length) return null;
   return { days: av.days, from: $("avFrom").value || "09:00", to: $("avTo").value || "18:00", tz: $("avTz").value, note, allDay: av.allDay, holidays, offDates };
@@ -433,7 +440,7 @@ function fillAvailability(a) {
   av.allDay = !!p?.allDay;
   av.offDates = Array.isArray(p?.offDates) ? [...p.offDates] : [];
   $("avHol").checked = !!p?.holidays?.on;
-  fillHolidayCountries($("avHolCountry"), p?.holidays?.country || "IN");
+  fillHolidayCountries($("avHolCountry"), p?.holidays?.country || defIso());
   renderAvailability();
 }
 function renderAvailability() {
@@ -1981,7 +1988,7 @@ renderVcMute();
 // WhatsApp: send a typed message to a number (through the Telemune WhatsApp gateway)
 // ---------- mobile numbers: country code (from the country_codes table) + national number ----------
 const ccOf = (iso) => (state.countryCodes || []).find((c) => c.iso2 === iso);
-function fillCc(sel, iso = sel.value || "IN") {
+function fillCc(sel, iso = sel.value || defIso()) {
   if (!sel.options.length) for (const c of state.countryCodes || []) sel.add(new Option(`${c.flag} +${c.dial}`, c.iso2));
   if ([...sel.options].some((o) => o.value === iso)) sel.value = iso;
   sel.title = ccOf(sel.value)?.name || "";
@@ -2000,7 +2007,7 @@ function splitNumber(digits) {
   digits = String(digits || "").replace(/[^\d]/g, "");
   const list = [...(state.countryCodes || [])].sort((a, b) => b.dial.length - a.dial.length || a.sort - b.sort);
   const c = list.find((x) => digits.startsWith(x.dial) && (!x.digits || digits.length - x.dial.length === x.digits)) || list.find((x) => digits.startsWith(x.dial));
-  return c ? { iso: c.iso2, local: digits.slice(c.dial.length) } : { iso: "IN", local: digits };
+  return c ? { iso: c.iso2, local: digits.slice(c.dial.length) } : { iso: defIso(), local: digits };
 }
 ["waCc", "nfWaCc"].forEach((id) => $(id).addEventListener("change", () => { $(id).title = ccOf($(id).value)?.name || ""; }));
 
@@ -2520,7 +2527,7 @@ function renderRules() {
       setEmgVia(type);
       const plus = String(r.number).trim().startsWith("+");
       if (type !== "email" && plus) { const sp = splitNumber(r.number); fillEmgCc($("emgCc"), type, sp.iso); $("emgNumber").value = sp.local; }
-      else { fillEmgCc($("emgCc"), type, type === "whatsapp" ? "IN" : ""); $("emgNumber").value = r.number; }
+      else { fillEmgCc($("emgCc"), type, type === "whatsapp" ? defIso() : ""); $("emgNumber").value = r.number; }
       emgForm.picked = [...r.keywords];
       renderEmgForm();
       emgMsg(`Editing ${r.label}: change it and click Save contact.`, "ok");
@@ -2586,7 +2593,7 @@ function fillEmgCc(sel, via, iso) {
   sel.options[0].hidden = via !== "phone";
   sel.hidden = via === "email";
   if (iso != null) sel.value = iso;
-  if (via === "whatsapp" && !sel.value) sel.value = "IN";
+  if (via === "whatsapp" && !sel.value) sel.value = defIso();
   sel.title = sel.value ? ccOf(sel.value)?.name || "" : "Local number (no country code)";
 }
 function emgNumberValue(sel, input, via) {
@@ -2609,7 +2616,7 @@ $("emgVia").addEventListener("change", () => { setEmgVia($("emgVia").value); $("
 function resetEmgForm() {
   const t = EMERGENCY_TYPES[$("emgType").value];
   setEmgVia("phone");
-  fillEmgCc($("emgCc"), "phone", t.number ? "" : "IN"); // the usual services are local short numbers
+  fillEmgCc($("emgCc"), "phone", t.number ? "" : defIso()); // the usual services are local short numbers
   $("emgNumber").value = t.number;
   $("emgCustom").value = "";
   emgForm.picked = [...t.keywords.slice(0, 3)]; // start with the most common ones picked
@@ -3657,13 +3664,13 @@ function naAllDay(on) {
   else if ($("naFrom").value === "00:00" && $("naTo").value === "23:59") { $("naFrom").value = "09:00"; $("naTo").value = "18:00"; }
 }
 $("na247").addEventListener("click", () => { naAllDay(!na.allDay); renderNaDays(); });
-$("naHol").addEventListener("change", () => { fillHolidayCountries($("naHolCountry"), $("naHolCountry").value || "IN"); renderNaDays(); });
+$("naHol").addEventListener("change", () => { fillHolidayCountries($("naHolCountry"), $("naHolCountry").value || defIso()); renderNaDays(); });
 $("naHolCountry").addEventListener("change", renderNaDays);
 ["naFrom", "naTo", "naTz"].forEach((id) => $(id).addEventListener("change", renderNaDays));
 $("naAvNote").addEventListener("input", renderNaDays);
 function naPlan() {
   const note = $("naAvNote").value.trim();
-  const holidays = { on: $("naHol").checked, country: $("naHolCountry").value || "IN" };
+  const holidays = { on: $("naHol").checked, country: $("naHolCountry").value || defIso() };
   if (!na.days.length && !note && !holidays.on) return null;
   return { days: na.days, from: $("naFrom").value || "09:00", to: $("naTo").value || "18:00", tz: $("naTz").value, note, allDay: !!na.allDay, holidays, offDates: [] };
 }
@@ -3866,7 +3873,7 @@ $("naForm").addEventListener("submit", async (e) => {
     if (![...$("avTz").options].some((o) => o.value === $("naTz").value)) $("avTz").add(new Option($("naTz").value, $("naTz").value));
     $("avTz").value = $("naTz").value; $("avNote").value = $("naAvNote").value.trim();
     av.allDay = !!na.allDay; av.offDates = [];
-    $("avHol").checked = $("naHol").checked; fillHolidayCountries($("avHolCountry"), $("naHolCountry").value || "IN");
+    $("avHol").checked = $("naHol").checked; fillHolidayCountries($("avHolCountry"), $("naHolCountry").value || defIso());
     renderAvailability();
     $("calToggle").checked = $("naCal").checked;
     $("emgToggle").checked = $("naEmg").checked && na.rules.length > 0;
