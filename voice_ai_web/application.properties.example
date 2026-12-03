@@ -30,7 +30,10 @@ web.log-dir=logs
 # Only for local testing with a localhost return address registered for another app.
 # Passes a calendar sign-in that comes back to another app's registered localhost address on to this app.
 # false when that port is busy or on a live server (see docs/TelemuneSmartAi-Calendar-Setup.md).
+# LOCAL (a developer computer):
 calendar.bridge.enabled=true
+# LIVE (tryai.telemune.com: port 8080 is Telemune-Web there):
+#calendar.bridge.enabled=false
 calendar.bridge.port=8080
 # Path of the registered Google return address on that port (empty = not bridged).
 calendar.bridge.google=/voiceAi/voiceApi/calendar/oauth2/callback

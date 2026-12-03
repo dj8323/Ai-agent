@@ -145,15 +145,19 @@ calendar.microsoft.client-id=
 calendar.microsoft.client-secret=
 calendar.microsoft.tenant=common
 # (the older voiceAi project's names google.oauth.* and outlook.oauth.* are also read)
-# Optional: the site address people use (if empty, the address of the page is used). Must match the redirect URIs above.
+# Where Google / Microsoft send people back after sign-in. Keep ONE block on: LOCAL on a developer computer, LIVE on the server.
+# (Also switch calendar.bridge.enabled in voice_ai_web/application.properties: true = LOCAL, false = LIVE.)
+# --- LOCAL (a developer computer): the web app's sign-in bridge on https://localhost:8080 passes it on to this app ---
 calendar.oauth.redirect-base=
-# Exact return address instead of <redirect-base>/api/calendar-oauth/<provider>/callback (old names google.oauth.redirect-uri /
-# outlook.oauth.redirect-uri also work). Local test with another app's registered localhost address (bridge in voice_ai_web/application.properties):
-#   calendar.google.redirect-uri=https://localhost:8080/voiceAi/voiceApi/calendar/oauth2/callback
-# Live, shared with the older voiceAi project (the live server routes states starting with calendar.oauth.state-prefix to this app):
-#   calendar.google.redirect-uri=https://tryai.telemune.com/televoiceAi/voiceApi/calendar/oauth2/callback
-calendar.google.redirect-uri=
+calendar.google.redirect-uri=https://localhost:8080/voiceAi/voiceApi/calendar/oauth2/callback
 calendar.microsoft.redirect-uri=
+# --- LIVE (https://tryai.telemune.com/smart-ai/): register in Google Cloud and Microsoft Entra
+#     https://tryai.telemune.com/smart-ai/api/calendar-oauth/google/callback
+#     https://tryai.telemune.com/smart-ai/api/calendar-oauth/microsoft/callback ---
+#calendar.oauth.redirect-base=https://tryai.telemune.com/smart-ai
+#calendar.google.redirect-uri=
+# Other options: an exact return address per provider (old names google.oauth.redirect-uri / outlook.oauth.redirect-uri also work), or
+# the old voiceAi address https://tryai.telemune.com/televoiceAi/voiceApi/calendar/oauth2/callback with a server rule for states starting with:
 calendar.oauth.state-prefix=tsa-
 # Where to land after sign-in; empty = the page that started it.
 calendar.oauth.return-url=
