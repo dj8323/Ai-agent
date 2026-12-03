@@ -485,7 +485,7 @@ Shown names ≠ hash routes: 📊 Insights = `#dashboard`, 💬 Conversations = 
 
 ## Testing tips
 
-- **UAT (2026-11-20, last run 2026-12-03: 77 passed, 0 failed, 2 skipped = AI):** `node uat/run-uat.mjs` = 79 API acceptance tests (MySQL settings read from
+- **UAT (2026-11-20, last run 2026-12-03: 70 passed, 0 failed, 9 skipped = 2 AI + 7 SuperAdmin without UAT_SUPER_USER/PASS; earlier full run 77/0/2):** `node uat/run-uat.mjs` = 79 API acceptance tests (MySQL settings read from
   `voice_ai_backend/application.properties`; SUP-01…06 need `UAT_SUPER_USER/PASS`) with its own tester accounts (`uat.*.<run>`, deleted at the
   end; `--keep`, `--cleanup <run|all>`, `--ai`, `UAT_SUPER_USER/PASS`). Plan, screen checks, manual cases, known issues and
   sign-off: `docs/TelemuneSmartAi-UAT.md` (+ PDF). Reports in `uat/reports/` (gitignored). Add a case there for every new feature.

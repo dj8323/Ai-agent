@@ -46,11 +46,6 @@ public class LogService {
     }
   }
 
-  /** Paginated activity log for the admin dashboard (optionally for one user). */
-  public Map<String, Object> listActivity(int page, int pageSize, String userId) {
-    return listActivity(page, pageSize, userId, null, null);
-  }
-
   /** "?, ?, ?" for an IN list. */
   private static String marks(int n) { return String.join(", ", java.util.Collections.nCopies(n, "?")); }
 
@@ -84,12 +79,8 @@ public class LogService {
         "at", J.iso(r.get("created_at")))).toList(), "page", p, "pages", pages, "total", total, "pageSize", pageSize);
   }
 
-  /** Sign-in attempts (ok and failed), newest first. */
-  public Map<String, Object> listLogins(int page, int pageSize) {
-    return listLogins(page, pageSize, null, null);
-  }
-
-  /** hiddenUsers / hiddenNames: the SuperAdmin's sign-ins (also failed ones, by username) stay out of an admin's view. */
+  /** Sign-in attempts (ok and failed), newest first.
+   *  hiddenUsers / hiddenNames: the SuperAdmin's sign-ins (also failed ones, by username) stay out of an admin's view. */
   public Map<String, Object> listLogins(int page, int pageSize, java.util.Set<String> hiddenUsers, java.util.Set<String> hiddenNames) {
     List<String> conds = new java.util.ArrayList<>();
     List<Object> argList = new java.util.ArrayList<>();

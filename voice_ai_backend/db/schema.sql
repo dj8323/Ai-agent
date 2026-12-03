@@ -75,7 +75,7 @@ CREATE TABLE IF NOT EXISTS login_otps (
 );
 
 -- Shared app settings, one JSON document per section (branding, agent, models, speechToText, conversation,
--- history, calendar, emergency, auth). These are the defaults every agent starts from. Seeded from config.json.
+-- history, calendar, emergency, auth). These are the defaults every agent starts from. Seeded from defaults.json.
 CREATE TABLE IF NOT EXISTS app_config (
   section    VARCHAR(40) NOT NULL PRIMARY KEY,
   value      JSON        NOT NULL,
@@ -209,7 +209,7 @@ CREATE TABLE IF NOT EXISTS calendar_events (
 );
 
 -- A real calendar linked to an agent (2026-11-20): Google or Microsoft (OAuth) or CalDAV (Yahoo, iCloud, Zoho, other).
--- secret = AES-GCM encrypted JSON (tokens or the CalDAV app password) with CALENDAR_TOKEN_KEY from .env; never stored in clear.
+-- secret = AES-GCM encrypted JSON (tokens or the CalDAV app password) with CALENDAR_TOKEN_KEY from application.properties; never stored in clear.
 CREATE TABLE IF NOT EXISTS calendar_accounts (
   id           VARCHAR(16)  NOT NULL PRIMARY KEY,
   user_id      VARCHAR(16)  NOT NULL,

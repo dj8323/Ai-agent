@@ -137,17 +137,6 @@ public class OpenAiClient {
     }
   }
 
-  /** Text to speech → mp3 bytes. */
-  public byte[] speech(Map<String, Object> body) {
-    long t0 = System.nanoTime();
-    HttpResponse<byte[]> res = send(req("/audio/speech", Duration.ofMinutes(2)).header("Content-Type", "application/json")
-        .POST(HttpRequest.BodyPublishers.ofString(J.json(body))).build(), HttpResponse.BodyHandlers.ofByteArray());
-    if (res.statusCode() >= 300) throw error(res.statusCode(), new String(res.body(), StandardCharsets.UTF_8));
-    log.info("OpenAI speech {} voice {}: {} chars → {} KB in {} ms", body.get("model"), body.get("voice"), J.str(body.get("input")).length(),
-        res.body().length / 1024, (System.nanoTime() - t0) / 1_000_000);
-    return res.body();
-  }
-
   /** Text to speech, streamed: the caller reads the mp3 as OpenAI produces it (first audio ~0.3 s sooner). */
   public java.io.InputStream speechStream(Map<String, Object> body) {
     log.info("OpenAI speech stream {} voice {}: {} chars", body.get("model"), body.get("voice"), J.str(body.get("input")).length());

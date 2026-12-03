@@ -68,17 +68,6 @@ public final class ConfigFile {
         || key.matches("(?i).*(client-secret|api-key|secret-key|access-key|password|token_key)$");
   }
 
-  public static Map<String, String> read(Path file) throws IOException {
-    Map<String, String> out = new LinkedHashMap<>();
-    if (!Files.exists(file)) return out;
-    for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
-      if (line.trim().startsWith("#") || line.trim().startsWith("!")) continue;
-      Matcher m = ENTRY.matcher(line);
-      if (m.matches()) out.put(m.group(1), m.group(2).trim());
-    }
-    return out;
-  }
-
   /** The file as categories in file order: [{name, note, entries:[{key, value, comment}]}]. Entries before any header go to "Other". */
   public static List<Map<String, Object>> sections(Path file) throws IOException {
     Map<String, Map<String, Object>> byName = new LinkedHashMap<>();

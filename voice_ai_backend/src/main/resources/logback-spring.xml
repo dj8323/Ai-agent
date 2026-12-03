@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  TelemuneSmartAi backend logging: two files in logs/ (LOG_DIR in .env changes the folder).
+  TelemuneSmartAi backend logging: two files in logs/ (LOG_DIR in application.properties changes the folder).
 
     backend.log  everything: start-up, every API request, sign-ins, user actions, OpenAI calls with timings,
                  and at DEBUG the details (caller's words, agent's replies, every SQL statement).   kept 14 days
@@ -10,7 +10,7 @@
   The request id is also sent back in the X-Request-Id header and stored in api_logs.request_id and
   activity_logs.request_id, so one id finds a request in the logs and in MySQL.
 
-  Levels (in .env, then restart): LOG_LEVEL=DEBUG (default) or INFO (no detail lines);
+  Levels (in application.properties, then restart): LOG_LEVEL=DEBUG (default) or INFO (no detail lines);
   SQL_LOG=DEBUG (default) or INFO (no SQL lines). Admins can also change them live: PUT /api/admin/log-level.
   Nothing is printed to the console (run.sh sends anything the JVM prints itself to error.log).
 -->

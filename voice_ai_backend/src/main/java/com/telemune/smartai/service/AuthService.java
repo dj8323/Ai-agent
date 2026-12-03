@@ -255,10 +255,6 @@ public class AuthService {
     return db.count("SELECT COUNT(*) FROM users WHERE role_id IN (0, 1) AND disabled = 0 AND deleted_at IS NULL");
   }
 
-  public Map<String, Object> updateUser(String id, Map<String, Object> ch, String actingUserId) {
-    return updateUser(id, ch, publicUser(getUser(actingUserId)));
-  }
-
   public Map<String, Object> updateUser(String id, Map<String, Object> ch, Map<String, Object> actor) {
     String actingUserId = actor == null ? "" : (String) actor.get("id");
     boolean bySuper = roleOf(actor) == ROLE_SUPER;

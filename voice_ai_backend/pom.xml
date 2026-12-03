@@ -29,7 +29,7 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-jdbc</artifactId>
     </dependency>
-    <!-- call summaries and emergency alerts by email (spring.mail.* in keys.env) -->
+    <!-- call summaries and emergency alerts by email (spring.mail.* in application.properties) -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-mail</artifactId>

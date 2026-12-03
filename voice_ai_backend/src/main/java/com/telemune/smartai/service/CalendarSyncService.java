@@ -59,7 +59,7 @@ import java.util.regex.Pattern;
 @Service
 public class CalendarSyncService {
   private static final Logger log = LoggerFactory.getLogger(CalendarSyncService.class);
-  public static final List<String> CALDAV_LABELS = List.of("yahoo", "icloud", "zoho", "other");
+  private static final List<String> CALDAV_LABELS = List.of("yahoo", "icloud", "zoho", "other");
   private static final Map<String, String> CALDAV_URLS = Map.of("yahoo", "https://caldav.calendar.yahoo.com", "icloud", "https://caldav.icloud.com",
       "zoho", "https://calendar.zoho.com/caldav/");
   private static final Map<String, String> NAMES = Map.of("google", "Google Calendar", "microsoft", "Outlook / Microsoft 365", "yahoo", "Yahoo Calendar",
@@ -717,10 +717,6 @@ public class CalendarSyncService {
   static String cleanEmail(String raw) {
     String e = J.str(raw).trim().toLowerCase(Locale.ROOT).replace(" ", "").replace("mailto:", "");
     return e.length() <= 190 && EMAIL.matcher(e).matches() ? e : null;
-  }
-
-  public Map<String, Object> book(Map<String, Object> agent, String userId, String title, String when, long minutes, String notes, String source) {
-    return book(agent, userId, title, when, minutes, notes, source, null);
   }
 
   /** attendeeRaw: the caller's email; they get a calendar invitation (from Google/Outlook/iCloud, else emailed by the app). */
