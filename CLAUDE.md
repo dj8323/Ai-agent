@@ -30,7 +30,7 @@ Split on 2026-11-19 into two self-contained apps (own settings, run script, logs
   Environment variables with the same names still win. `.env`, `keys.env` and both `config.json` files are gone.
 - **Backend** `voice_ai_backend/application.properties` (Spring Boot reads it from the working dir; the one in `src/main/resources`
   holds only built-in defaults): grouped by `# ===== [Name] =====` headers: Server, Database, OpenAI, Accounts & security, Logging,
-  Speech: AWS, Speech: ElevenLabs, Speech: Cartesia, Email (SMTP), WhatsApp, SMS, Calendar sign-in, Other (`util/ConfigFile.java`:
+  Sign-in & OTP, Speech: AWS, Speech: ElevenLabs, Speech: Cartesia, Email (SMTP), WhatsApp, Calendar, Other (`util/ConfigFile.java`:
   `CATEGORIES`, `update()` edits in place + backup, `secret()` masks). Key names unchanged (OPENAI_API_KEY, MYSQL_*, BACKEND_PORT,
   aws.*, calendar.*, whatsapp.*, …). First start: no application.properties but an old `.env`/`keys.env` → `SmartAiApplication.main`
   → `ConfigFile.migrate` merges them (keys.env wins) and renames them `*.migrated-<time>` (they hold secrets; never read/print them).
@@ -69,7 +69,10 @@ at `/` or under e.g. `https://tryai.telemune.com/smart-ai/` with no edits when t
   `voice_ai_backend/README.md` → SuperAdmin. Only it: creates/edits/deletes admins, sets `users.permissions` for admins
   ({admin:[sections], app:{feature:bool}}), and the **🗄 Server** page (`#server` in admin.html/admin.js; tabs ⚙️ Settings / 📜 Live logs /
   🗃 Database; buttons Restart web app / Restart backend): both application.properties by category (secrets masked, backups in each app's
-  `config-backups/`) + app_config JSON editors; live logs (backend backend.log/error.log/restart.log, web web.log/error.log/restart.log;
+  `config-backups/`), one row per setting with help/default/fitting input (`renderCfgFile`/`cfgInput`; known settings not in the file listed
+  as "not in the file"), + app_config forms, a field per key (`renderAppCfgSection`, { } JSON toggle). Help for every setting:
+  `voice_ai_backend/src/main/resources/settings-help.json` (`util/SettingsHelp` → server-config `known`, /api/admin/config `help`) and the
+  web app's `config.js` KEYS + TYPES (→ web-admin/config `known`). **A new setting needs its entry there** (UAT SUP-08 checks); live logs (backend backend.log/error.log/restart.log, web web.log/error.log/restart.log;
   the viewer's polls aren't logged: `web/QuietFilter`, ApiFilter `quiet`, `?quiet=logs`); database console (`api/SuperController`: one
   statement, reads ≤ 500 rows, DROP/TRUNCATE/ALTER/RENAME/GRANT/REVOKE/user changes and UPDATE/DELETE without WHERE → 409 `needsConfirm`
   until `confirm:true`; `users.password_hash` edited there is hashed). Restart = `./run.sh` detached, output in `logs/restart.log`.
@@ -170,7 +173,7 @@ docs/                  TelemuneSmartAi-Guide.md (+ PDF, images/). Keep it in ste
 voice_ai_backend/      ── backend team ──
   run.sh               Java check, build when src/pom/db changed, restart an older copy, start, wait for /api/health.
   application.properties(.example)   ALL server settings + secrets by category (MySQL, port, OpenAI, SuperAdmin, logging,
-                       AWS/ElevenLabs/Cartesia, SMTP, WhatsApp, SMS, calendar). Gitignored (not the example).  .gitignore
+                       AWS/ElevenLabs/Cartesia, SMTP, WhatsApp, calendar). Gitignored (not the example).  .gitignore
   config-backups/      Copies of application.properties kept by 🗄 Server saves (gitignored).
   README.md            Requirements, config, logs, API.   Troubleshooting.md  logs, tracing, every table, SQL queries.
   db/schema.sql        All tables.     db/seed.sql   Agent types + templates (copied into the jar by pom.xml).
@@ -343,7 +346,8 @@ voice_ai_web/          ── frontend team ──
   token refresh, Google events list (busy) + insert (scope calendar.events only), Graph calendarView/events, CalDAV discovery/REPORT/PUT, `check()` = provider busy + app events +
   availability plan → free or busy + 3 suggestions, `book()` re-checks), `api/CalendarAccountController`. Keys in application.properties
   `calendar.google.*`, `calendar.microsoft.*` (tenant consumers; old names `google.oauth.*`/`outlook.oauth.*` also read), `calendar.oauth.redirect-base`. Agent flow: `<calendar-check:LOCAL|MIN>` (or `NOW` =
-  `calendar.immediateMinutes`, per agent `agents.calendar_immediate_min`) → app `checkCalendarSlot` → hidden `[calendar check: FREE|BUSY …]`
+  `calendar.immediate-minutes` in the backend application.properties, default 5, all agents; since 2026-12-03, no longer app_config or per agent:
+  `agents.calendar_immediate_min` is unused, the calendar pop-up only shows it in `#calNowNote`) → app `checkCalendarSlot` → hidden `[calendar check: FREE|BUSY …]`
   sent after the speech (`sendCalendarNote`, `state.calNote`) → confirm with the caller → `<calendar:…|EMAIL>`; invitation: Google `attendees` + `sendUpdates=all`, Outlook `attendees`, iCloud ATTENDEE (server sends), Yahoo/other/no calendar → app emails an .ics (`NotifyService.sendInvite`); `calendar_events.attendee_email` → POST /api/calendar {when} (201 / 409 + options →
   `[calendar booking failed: …]`). Return address: `calendar.google.redirect-uri` (exact; local = `https://localhost:8080/voiceAi/voiceApi/calendar/oauth2/callback` via the web
   app's sign-in bridge `calendar.bridge.*` (web application.properties) → `/api/calendar-oauth/<p>/callback`; live = the tryai address + a server rule for state
@@ -449,7 +453,7 @@ Sections/keys: `branding.*` (appName, tagline, footer, logo, favicon, theme.prim
 `conversation.responseDelayMs/hangupDelayMs/historyTurnsSentToModel` · `history.pageSize/maxRecordingMB` ·
 `calendar.enabled/defaultDurationMin` · `emergency.enabled/rules[]` · `auth.allowSignup/sessionHours/rememberDays`.
 Overrides in backend application.properties (or env): `OPENAI_MODEL`, `OPENAI_TTS_MODEL`, `OPENAI_REASONING_EFFORT`, `BACKEND_PORT`, `BACKEND_HOST`. Web: see Settings above.
-New tunables: `defaults.json` (+ `publicConfig()` in AppConfigService if the browser needs it).
+New tunables: `defaults.json` (+ `publicConfig()` in AppConfigService if the browser needs it) and a help entry in `settings-help.json`.
 
 ## Menu names (2026-11-20)
 
@@ -473,7 +477,7 @@ Shown names ≠ hash routes: 📊 Insights = `#dashboard`, 💬 Conversations = 
 
 ## Testing tips
 
-- **UAT (2026-11-20, last run 2026-12-03: 76 passed, 0 failed, 2 skipped = AI):** `node uat/run-uat.mjs` = 78 API acceptance tests (MySQL settings read from
+- **UAT (2026-11-20, last run 2026-12-03: 77 passed, 0 failed, 2 skipped = AI):** `node uat/run-uat.mjs` = 79 API acceptance tests (MySQL settings read from
   `voice_ai_backend/application.properties`; SUP-01…06 need `UAT_SUPER_USER/PASS`) with its own tester accounts (`uat.*.<run>`, deleted at the
   end; `--keep`, `--cleanup <run|all>`, `--ai`, `UAT_SUPER_USER/PASS`). Plan, screen checks, manual cases, known issues and
   sign-off: `docs/TelemuneSmartAi-UAT.md` (+ PDF). Reports in `uat/reports/` (gitignored). Add a case there for every new feature.

@@ -83,7 +83,6 @@ public class AppConfigService {
   private static Map<String, Object> calendarLayer(Map<String, Object> a) {
     Map<String, Object> c = J.map("enabled", J.bool(a.get("calendar_enabled")), "app", J.str(a.get("calendar_app")));
     if (a.get("meeting_minutes") != null) c.put("defaultDurationMin", a.get("meeting_minutes"));
-    if (a.get("calendar_immediate_min") != null) c.put("immediateMinutes", a.get("calendar_immediate_min"));
     return c;
   }
 

@@ -40,8 +40,11 @@ commit it; template `application.properties.example`) and the **`app_config`** t
 Environment variables with the same names still override a line in the file.
 
 The file is grouped by category, each starting with a header line `# ===== [Name] =====`: Server, Database, OpenAI,
-Accounts & security, Logging, Speech: AWS, Speech: ElevenLabs, Speech: Cartesia, Email (SMTP), WhatsApp, SMS,
-Calendar sign-in, Other (`util/ConfigFile.java`). New keys added from the app go to the end of their category.
+Accounts & security, Sign-in & OTP, Logging, Speech: AWS, Speech: ElevenLabs, Speech: Cartesia, Email (SMTP), WhatsApp,
+Calendar, Other (`util/ConfigFile.java`). New keys added from the app go to the end of their category. Every setting has a description,
+input type and default in `src/main/resources/settings-help.json` (also the app_config fields); the SuperAdmin's 🗄 Server page shows
+them. **Add a new setting there too.** Settings no code reads were removed on 2026-12-03 (`sms.*`, `whatsapp.connect-template`,
+`elevenlabs.voice-id/model`, `cartesia.voice-id/model`).
 
 **Old files:** on the first start, if `application.properties` is missing and an old `.env` and/or `keys.env` is here,
 `SmartAiApplication.main` → `ConfigFile.migrate` merges them into it (keys.env wins, as before) and renames them
@@ -61,7 +64,8 @@ the new file works.
 | `LOG_DIR` | logs | Log folder |
 | `OPENAI_MODEL`, `OPENAI_TTS_MODEL`, `OPENAI_REASONING_EFFORT` | — | Override the models set in the admin dashboard |
 | `APP_HOME` | `.` | Folder holding `application.properties` and `data/` (environment variable) |
-| `aws.*`, `elevenlabs.*`, `cartesia.*`, `spring.mail.*` + `mail.from`, `whatsapp.*`, `sms.*`, `calendar.*` | — | Speech providers, email, WhatsApp gateway, Flash SMS (planned), calendar sign-in. An empty key leaves that provider off |
+| `aws.*`, `elevenlabs.api-key`, `cartesia.api-key`, `spring.mail.*` + `mail.from`, `whatsapp.*`, `calendar.*` | — | Speech providers, email, WhatsApp gateway, calendar sign-in. An empty key leaves that provider off |
+| `calendar.immediate-minutes` | 5 | A "right now" booking starts this many minutes from now (0–240), for every agent |
 
 **`app_config`** (MySQL) holds the app settings: branding, agent defaults, models, speech-to-text, conversation timing,
 history, calendar, emergency, auth. It is filled from `src/main/resources/defaults.json` (inside the jar) on the

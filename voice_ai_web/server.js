@@ -180,7 +180,8 @@ async function webAdmin(req, res, p) {
   }
   if (p === "/web-admin/config" && req.method === "GET") {
     return json(res, 200, { file: "voice_ai_web/application.properties", sections: SETTINGS.sections(),
-      known: Object.fromEntries(Object.entries(SETTINGS.KEYS).map(([k, [d, e, c]]) => [k, { default: d, env: e, comment: c, category: SETTINGS.categoryOf(k) }])),
+      known: Object.fromEntries(Object.entries(SETTINGS.KEYS).map(([k, [d, e, c]]) => [k, { default: d, env: e, help: c, ...(SETTINGS.TYPES[k] || { type: "text" }), category: SETTINGS.categoryOf(k) }])),
+      categories: SETTINGS.CATEGORIES.map(([n]) => n), notes: Object.fromEntries(SETTINGS.CATEGORIES.map(([n, note]) => [n, note])),
       overriddenByEnv: Object.entries(SETTINGS.KEYS).filter(([, [, e]]) => e && process.env[e]).map(([k]) => k) });
   }
   if (p === "/web-admin/config" && req.method === "PUT") {

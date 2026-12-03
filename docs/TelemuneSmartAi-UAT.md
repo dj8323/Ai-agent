@@ -17,8 +17,8 @@ feature is added.
 
 **Verdict:** ready for use. The 4 skipped cases should be run once by the SuperAdmin before a production release (section 3.3).
 
-**Latest automated run (3 Dec 2026, run `120307091e98`, with the SuperAdmin sign-in, test OTP on):** 78 cases, **76 passed, 0 failed,
-2 skipped** (AI-01, AI-02: cost OpenAI tokens). New since the first run: SUP-03 … SUP-07 (live logs, web app settings, database
+**Latest automated run (3 Dec 2026, run `12030724eb48`, with the SuperAdmin sign-in, test OTP on):** 79 cases, **77 passed, 0 failed,
+2 skipped** (AI-01, AI-02: cost OpenAI tokens). New since the first run: SUP-03 … SUP-08 (live logs, web app settings, database
 console, typed password re-hashed), WEB-06 (relative addresses, so the app works under a folder) and OTP-01 … OTP-06 (sign-in code,
 idle sign-out, mobile numbers). With `test_otp_enabled=1` the script finishes every code step with `test_otp_pass` (or `UAT_OTP`).
 WhatsApp code delivery was checked by hand on 3 Dec (gateway accepted, message id returned).
@@ -144,6 +144,7 @@ Result of run `11201113b338` on 20 Nov 2026; the SuperAdmin cases and WEB-06 fro
 | SUP-04 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | Web app settings by category; only the SuperAdmin | ✅ PASS | 2 Dec; admin, user and signed out get 404 |
 | SUP-05 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | Database: tables, a page of rows, and SQL | ✅ PASS | 2 Dec; DELETE without WHERE → 409, two statements → 400, admin → 404 |
 | SUP-06 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | A password typed into password_hash works and is stored hashed (and in password) | ✅ PASS | 3 Dec; both by the console and by hand in SQL |
+| SUP-08 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | Every setting has a description (both files and app_config); right-now minutes in the file | ✅ PASS | 3 Dec; 56 backend + 12 web settings, 42 app_config fields |
 | SUP-07 | SuperAdmin (only with UAT_SUPER_USER / UAT_SUPER_PASS) | The real password is kept in users.password and can be changed there | ✅ PASS | 3 Dec; runs without a SuperAdmin sign-in too |
 | OTP-01 | Sign-in code (OTP), idle sign-out, mobile numbers | Sign-in settings are public: OTP on, idle minutes, default country code | ✅ PASS | 3 Dec |
 | OTP-02 | Sign-in code (OTP), idle sign-out, mobile numbers | Sign-up asks for a valid mobile number | ✅ PASS | 3 Dec; none / too short / unknown code → 400 |
@@ -232,7 +233,7 @@ These use paid services or reach real people, so they are run by hand, on purpos
 | MAN-11 | Google Calendar | SuperAdmin adds Google keys (Calendar Setup guide); a user connects with Sign in with Google; in a call, ask for a busy time, then a free one | Busy time refused with free options; free time booked and visible in Google Calendar |
 | MAN-12 | Outlook / Microsoft 365 | Same with the Microsoft keys and an Outlook.com or work account | Same, visible in Outlook |
 | MAN-13 | Yahoo / iCloud / Zoho | Connect with an app password; book a meeting in a call | Meeting appears in that calendar |
-| MAN-14 | Right now | Caller: "book me right now" | Booked in the set minutes (default 5) if that time is free |
+| MAN-14 | Right now | Caller: "book me right now" | Booked `calendar.immediate-minutes` from now (backend settings, default 5) if that time is free |
 
 
 ## 7. Known issues and notes

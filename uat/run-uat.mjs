@@ -469,6 +469,22 @@ async function main() {
     const s = new Session(); eq((await s.post("/api/login", { username: D.adminName, password: typed })).status, 200, "again");
     eq((await s.post("/api/me/password", { current: typed, next: PASS })).status, 200, "back to the tester password");
   });
+  await test("SUP-08", "Every setting has a description: settings file and app_config; right-now minutes in the file", async () => {
+    if (!S.super) skip("no SuperAdmin sign-in given");
+    const r = (await S.super.get("/api/super/server-config")).json;
+    const keys = r.sections.flatMap((x) => x.entries.map((e) => e.key));
+    const bare = keys.filter((k) => !r.known[k]?.help);
+    eq(bare.join(", "), "", "settings in the file without a description");
+    ok(r.known["calendar.immediate-minutes"], "calendar.immediate-minutes is a known setting");
+    ok(!keys.some((k) => k.startsWith("sms.") || k === "whatsapp.connect-template"), "unused settings removed");
+    const a = (await S.super.get("/api/admin/config")).json;
+    const noHelp = Object.entries(a.config).flatMap(([sec, v]) => Object.keys(v).map((k) => `${sec}.${k}`)).filter((k) => !a.help[k]);
+    eq(noHelp.join(", "), "", "app_config settings without a description");
+    ok(!("immediateMinutes" in (a.config.calendar || {})), "right-now minutes no longer in app_config");
+    const w = (await S.super.get(WEB + "/web-admin/config")).json;
+    ok(Object.values(w.known).every((k) => k.help), "web app settings without a description");
+    return `${keys.length} backend + ${Object.keys(w.known).length} web settings, ${Object.keys(a.help).length} app_config fields`;
+  });
   await test("SUP-07", "The real password is kept in users.password and can be changed there", async () => {
     eq(sql(`SELECT password FROM users WHERE id = ${lit(D.adminId)}`), PASS, "real password stored");
     const next = "Plain-" + RUN + "-8!";

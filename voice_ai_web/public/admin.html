@@ -272,6 +272,21 @@
   .cfg-row.removed { opacity: .45; text-decoration: line-through; }
   .cfg-row { grid-template-columns: minmax(180px, 300px) minmax(0, 1fr) auto; }
   .cfg-save { display: flex; justify-content: flex-end; gap: 10px; align-items: center; margin-top: 10px; }
+  .cfg-row { grid-template-columns: minmax(200px, 1.1fr) minmax(0, 1fr) 28px; }
+  .cfg-row select, .cfg-row textarea { padding: 7px 10px; font-size: 13px; width: 100%; }
+  .cfg-row textarea { font-family: ui-monospace, monospace; font-size: 12px; resize: vertical; }
+  .cfg-row select.changed, .cfg-row textarea.changed { border-color: var(--amber); }
+  .cfg-row .def { color: var(--muted); font-size: 11px; border: 1px solid var(--border); border-radius: 999px; padding: 0 7px; margin-left: 4px; white-space: nowrap; }
+  .cfg-row .tag-unset { color: var(--muted); font-size: 11px; font-style: italic; }
+  .cfg-row.unset { background: color-mix(in srgb, var(--panel-2) 55%, transparent); }
+  .cfg-row.unset code { opacity: .75; }
+  .ac-row label { display: inline; margin: 0; }
+  .ac-switch { display: inline-flex !important; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; }
+  .ac-switch input { width: 18px; height: 18px; accent-color: var(--c1); }
+  .dbsec .ac-raw { width: 100%; min-height: 220px; font-family: ui-monospace, monospace; font-size: 12px; margin-top: 8px; }
+  .dbsec .form-actions { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+  .dbsec .form-actions .form-error { flex: 1; }
+  @media (max-width: 720px) { .cfg-row { grid-template-columns: minmax(0, 1fr) 28px; } .cfg-row > div:first-child { grid-column: 1 / -1; } }
   .log-bar input[type=search] { max-width: 260px; padding: 7px 10px; font-size: 13px; }
   .chk { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
   .logview { margin: 8px 0 0; height: 60vh; overflow: auto; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -46,8 +46,7 @@ public final class ConfigFile {
       new Category("Speech: Cartesia", "", k -> k.startsWith("cartesia.")),
       new Category("Email (SMTP)", "Call summaries, emergency alerts and calendar invitations by email.", k -> k.startsWith("spring.mail.") || k.startsWith("mail.")),
       new Category("WhatsApp", "Telemune WhatsApp gateway: summaries, emergency alerts, typed messages.", k -> k.startsWith("whatsapp.")),
-      new Category("SMS", "Flash SMS (planned).", k -> k.startsWith("sms.")),
-      new Category("Calendar sign-in", "Google / Outlook OAuth apps and return addresses (see docs/TelemuneSmartAi-Calendar-Setup.md).",
+      new Category("Calendar", "Booking: calendar.immediate-minutes. Calendar sign-in: Google / Outlook OAuth apps and return addresses (see docs/TelemuneSmartAi-Calendar-Setup.md).",
           k -> k.startsWith("calendar.") || k.startsWith("google.oauth.") || k.startsWith("outlook.oauth.")),
       new Category("Other", "", k -> true));
 

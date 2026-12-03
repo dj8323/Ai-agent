@@ -75,7 +75,7 @@ Settings live in two places only: each app's **`application.properties`** and th
 
 The backend's file, `voice_ai_backend/application.properties` (secrets, never committed), is grouped by category, each
 starting with a line like `# ===== [Database] =====` (Server, Database, OpenAI, Accounts & security, Logging, Speech: AWS,
-Speech: ElevenLabs, Speech: Cartesia, Email (SMTP), WhatsApp, SMS, Calendar sign-in, Other):
+Speech: ElevenLabs, Speech: Cartesia, Email (SMTP), WhatsApp, Calendar, Other; plus Sign-in & OTP):
 
 ```
 # ===== [Server] =====
@@ -454,7 +454,7 @@ Admin dashboard → **🗄 Server** has three tabs and two buttons, **🔄 Resta
 
 | Tab | What |
 | --- | --- |
-| ⚙️ Settings | Both settings files, `voice_ai_backend/application.properties` and `voice_ai_web/application.properties`, one box per setting, grouped by category, with a search box. Passwords and keys show as •••• and only change when you type a new value; a copy of the old file is kept in `config-backups/`. Below: every **app configuration** section (`app_config`) as JSON, applied at once. File changes apply after a restart |
+| ⚙️ Settings | Both settings files, `voice_ai_backend/application.properties` and `voice_ai_web/application.properties`, grouped by category, **one row per setting** with what it does, its default and an input that fits (a drop-down for fixed values such as 1/0, true/false, DEBUG/INFO; a number box; a text box). Settings that are not in the file yet are listed too ("not in the file · default …"): choose or type a value to add them. Passwords and keys show as •••• and only change when you type a new value; 🗑 removes a line; a search box filters. Below them, the **app_config** table, one form per section, again one field per setting with its description (switches for on/off, number boxes, a small JSON box for lists); **{ } JSON** edits a whole section as text. Saving a file keeps a backup in `config-backups/` and asks for a restart; app_config changes apply at once |
 | 📜 Live logs | The backend's `backend.log`, `error.log`, `restart.log` and the web app's `web.log`, `error.log`, `restart.log`, following new lines live. Filter by text, WARN / ERROR only, pause, clear the view. Watching does not add lines to the logs |
 | 🗃 Database | Every table: browse, search, sort, edit, add and delete rows. A SQL box runs one statement at a time (reads show up to 500 rows). DROP, TRUNCATE, ALTER, RENAME, GRANT, REVOKE, MySQL user changes and UPDATE or DELETE without WHERE ask a second time first. A password typed into `users.password_hash` here is stored hashed |
 

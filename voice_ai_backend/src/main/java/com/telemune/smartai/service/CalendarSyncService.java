@@ -53,7 +53,7 @@ import java.util.regex.Pattern;
  *
  * Booking flow: the agent asks the caller for a day and time → <calendar-check:…> → {@link #check} says free (with the exact
  * time) or busy/outside hours (with up to 3 free options) → the agent books with <calendar:…> → {@link #book} checks again
- * and writes the event into the connected calendar and the app's own list. "Right now" = calendar.immediateMinutes from now.
+ * and writes the event into the connected calendar and the app's own list. "Right now" = calendar.immediate-minutes (application.properties) from now.
  * Without a connected calendar the same check runs on the app's own events and the owner's availability.
  */
 @Service
@@ -604,10 +604,11 @@ public class CalendarSyncService {
     try { return tz.isEmpty() ? ZoneId.systemDefault() : ZoneId.of(tz); } catch (Exception e) { return ZoneId.systemDefault(); }
   }
 
+  /** A "right now" booking starts this many minutes from now: calendar.immediate-minutes in application.properties (default 5, 0–240). */
   public long immediateMinutes(Map<String, Object> agent) {
-    Long own = agent == null ? null : J.numOrNull(agent.get("calendar_immediate_min"));
-    long def = J.num(J.get(config.app(), "calendar.immediateMinutes"));
-    return Math.max(0, Math.min(240, own != null ? own : def > 0 ? def : 5));
+    long v;
+    try { v = Long.parseLong(prop("calendar.immediate-minutes", "5")); } catch (NumberFormatException e) { v = 5; }
+    return Math.max(0, Math.min(240, v));
   }
 
   /** "2026-11-21T15:00" in the agent's zone, "NOW" (= immediateMinutes from now) or an ISO instant. */

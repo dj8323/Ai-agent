@@ -58,6 +58,8 @@ public class Db {
     }
     addColumn("users", "password", "VARCHAR(255) NULL AFTER password_hash");
     addColumn("users", "country_code", "VARCHAR(6) NULL AFTER email");
+    // "right now" bookings moved to calendar.immediate-minutes in application.properties (2026-12-03): drop the old database value
+    jdbc.update("UPDATE app_config SET value = JSON_REMOVE(value, '$.immediateMinutes') WHERE section = 'calendar' AND JSON_CONTAINS_PATH(value, 'one', '$.immediateMinutes')");
     addColumn("users", "msisdn", "VARCHAR(20) NULL AFTER country_code");
     addColumn("sessions", "last_seen_at", "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) AFTER expires_at");
     // Fill it where the real password is known: a plain value typed into password_hash by hand (scrypt hashes can't be turned back).

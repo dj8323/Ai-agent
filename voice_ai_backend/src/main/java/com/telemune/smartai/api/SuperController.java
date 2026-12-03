@@ -95,7 +95,9 @@ public class SuperController {
       }
     }
     return J.map("file", "voice_ai_backend/" + ConfigFile.NAME, "home", home.toString(), "exists", Files.exists(file()), "sections", sections,
-        "categories", ConfigFile.CATEGORIES.stream().map(ConfigFile.Category::name).toList());
+        "categories", ConfigFile.CATEGORIES.stream().map(ConfigFile.Category::name).toList(),
+        "notes", ConfigFile.CATEGORIES.stream().collect(java.util.stream.Collectors.toMap(ConfigFile.Category::name, ConfigFile.Category::note, (a, b) -> a, LinkedHashMap::new)),
+        "known", com.telemune.smartai.util.SettingsHelp.properties()); // every setting with its help, type and default (also the ones not in the file)
   }
 
   /** Body {changes:{KEY: value}, remove:[KEY]}: written in place (comments and categories kept; new keys go to their category). */

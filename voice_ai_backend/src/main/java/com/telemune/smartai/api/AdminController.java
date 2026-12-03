@@ -145,7 +145,7 @@ public class AdminController {
   // ---------- app settings ----------
   @GetMapping("/config")
   Map<String, Object> appConfig() {
-    return J.map("sections", config.sections, "config", config.app());
+    return J.map("sections", config.sections, "config", config.app(), "help", com.telemune.smartai.util.SettingsHelp.appConfig());
   }
 
   @PutMapping("/config/{section}")

@@ -500,7 +500,6 @@ function fillForm() {
   fillPersona();
   state.savedSnapshot = formSnapshot();
   state.calApp = SETTINGS.calendar?.app || "";
-  state.calNowMin = SETTINGS.currentAgent?.calendarImmediateMin ?? null;
   renderCalApp();
   loadCalAccount();
   renderNotes();
@@ -2394,9 +2393,9 @@ function renderCalApp() {
     if (!$("cdDavUrl").dataset.for || $("cdDavUrl").dataset.for !== state.calPick) { $("cdDavUrl").value = pv.url; $("cdDavUrl").dataset.for = state.calPick; }
     $("cdDavUrl").closest(".field").hidden = !!pv.url && state.calPick !== "zoho";
   }
-  const im = SETTINGS.calendar?.immediateMinutes;
-  if (document.activeElement !== $("calNowMin")) $("calNowMin").value = state.calNowMin ?? (im ?? "");
-  $("calNowMin").placeholder = String(acc?.immediateMinutes ?? 5);
+  // "right now" bookings: calendar.immediate-minutes in the backend application.properties (SuperAdmin → Server)
+  const im = acc?.immediateMinutes ?? 5;
+  $("calNowNote").innerHTML = `⚡ When a caller wants a meeting <b>right now</b>, it is booked ${Number(im)} minute${Number(im) === 1 ? "" : "s"} from now <span title="Set on the server: calendar.immediate-minutes in the backend application.properties">ⓘ</span>.`;
 }
 function openCalDialog() {
   state.calPick = "";
@@ -2448,7 +2447,6 @@ $("cdDisconnect").addEventListener("click", async () => {
   const r = await fetch("api/calendar-accounts", { method: "DELETE" });
   if (r.ok) { state.calAccount = await r.json(); calMsg(`${acc?.name || "The calendar"} is disconnected. Meetings are kept in the app's own calendar.`); renderCalApp(); }
 });
-$("calNowMin").addEventListener("input", () => { state.calNowMin = $("calNowMin").value === "" ? null : Math.max(0, Math.min(240, Number($("calNowMin").value) || 0)); markDirty(); });
 ["cdClose", "cdDone"].forEach((id) => $(id).addEventListener("click", closeCalDialog));
 $("calDialog").addEventListener("click", (e) => { if (e.target === $("calDialog")) closeCalDialog(); });
 // back from Google / Microsoft: /?cal=connected|error&msg&agent#agents/calendar
@@ -2661,7 +2659,7 @@ function formPayload() {
   return {
     agent: { defaultName: agentName(), defaultLanguage: lang(), defaultVoice: $("voice").value, defaultPlaybookId: state.playbookId, speechSpeed: speed() },
     models: { chat: $("llmSel").value, stt: $("sttSel").value, tts: $("ttsSel").value, ttsProvider: ttsProv(), sttProvider: sttProv() },
-    calendar: { enabled: $("calToggle").checked, app: state.calApp || "", immediateMin: state.calNowMin ?? "" },
+    calendar: { enabled: $("calToggle").checked, app: state.calApp || "" },
     emergency: { enabled: $("emgToggle").checked, rules: state.rules },
     persona: personaPayload(),
     notify: notifyPayload(),

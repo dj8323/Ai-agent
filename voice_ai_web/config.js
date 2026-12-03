@@ -15,14 +15,24 @@ export const KEYS = {
   "web.base-path": ["", "BASE_PATH", "Only when the public address has a folder and the proxy in front does NOT strip it, e.g. /smart-ai.\nLeave empty when the proxy strips it (pages use relative addresses, so they work under any folder)."],
   "backend.url": ["http://127.0.0.1:8324", "BACKEND_URL", "Where voice_ai_backend runs. Every /api/* request is forwarded there."],
   "web.https": ["on", "HTTPS", "on = also serve https on web.https-port for other computers (the microphone needs https off localhost); off = http only."],
-  "web.https-port": ["8443", "HTTPS_PORT", ""],
+  "web.https-port": ["8443", "HTTPS_PORT", "Port for https (other computers open https://<this machine's IP>:<port>)."],
   "web.https-cert": ["certs/server.crt", "HTTPS_CERT", "Made by scripts/make-cert.sh (run.sh runs it). Use your own trusted certificate in production."],
-  "web.https-key": ["certs/server.key", "HTTPS_KEY", ""],
+  "web.https-key": ["certs/server.key", "HTTPS_KEY", "Private key of that certificate."],
   "web.log-dir": ["logs", "LOG_DIR", "logs/web.log (every request) and logs/error.log (problems)."],
   "calendar.bridge.enabled": ["true", "OAUTH_BRIDGE", "Passes a calendar sign-in that comes back to another app's registered localhost address on to this app.\nfalse when that port is busy or on a live server (see docs/TelemuneSmartAi-Calendar-Setup.md)."],
-  "calendar.bridge.port": ["8080", "OAUTH_BRIDGE_PORT", ""],
+  "calendar.bridge.port": ["8080", "OAUTH_BRIDGE_PORT", "Local port of that registered return address (https)."],
   "calendar.bridge.google": ["/voiceAi/voiceApi/calendar/oauth2/callback", "", "Path of the registered Google return address on that port (empty = not bridged)."],
   "calendar.bridge.microsoft": ["/voiceAi/voiceApi/calendar/oauth2/callback/outlook", "", "Path of the registered Microsoft return address on that port (empty = not bridged)."],
+};
+
+/** Input type for the SuperAdmin's settings page: number | choice (choices) | url | text (default). */
+export const TYPES = {
+  "web.port": { type: "number" },
+  "backend.url": { type: "url" },
+  "web.https": { type: "choice", choices: ["on", "off"] },
+  "web.https-port": { type: "number" },
+  "calendar.bridge.enabled": { type: "choice", choices: ["true", "false"] },
+  "calendar.bridge.port": { type: "number" },
 };
 
 export const CATEGORIES = [

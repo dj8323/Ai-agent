@@ -550,26 +550,57 @@ function srvBanner(text, show = true) {
 }
 $("srvBannerBtn").onclick = () => restartBackend();
 
-/** One settings file by category. data = {sections:[{name, note, entries:[{key, value|set, secret, comment, env}]}]}. */
+/**
+ * One settings file by category, one row per setting: name, what it does (help), default, and an input that fits (drop-down for fixed
+ * choices, number, text, hidden for secrets). Known settings that are not in the file yet are listed too ("not set · default …"): typing a
+ * value adds them to the file. data = {sections:[{name, note, entries:[{key, value|set, secret, comment, env}]}], known:{key:{help, type,
+ * choices, default, category}}, categories:[names], notes:{name: note}}.
+ */
+function cfgInput(key, k, value, secret, set, unset) {
+  const attrs = `data-key="${esc(key)}" data-orig="${secret || unset ? "" : esc(value)}"${unset ? ' data-unset="1"' : ""}`;
+  if (secret) return `<input type="password" ${attrs} value="" placeholder="${set ? "•••••••• (set) · type to replace" : "(empty) · type a value"}" autocomplete="off" spellcheck="false" />`;
+  if (k?.type === "choice") {
+    const opts = [...(k.choices || [])];
+    if (!unset && value !== "" && !opts.includes(value)) opts.unshift(value);
+    return `<select ${attrs}>${unset ? `<option value="">— not set (default ${esc(k.default === "" ? "empty" : k.default)}) —</option>` : ""}${opts.map((o) =>
+      `<option value="${esc(o)}" ${!unset && o === value ? "selected" : ""}>${esc(o === "" ? "(empty)" : o)}</option>`).join("")}</select>`;
+  }
+  const type = k?.type === "number" ? "number" : "text";
+  const ph = unset ? `not set · default ${k?.default === "" || k?.default == null ? "empty" : k.default}` : k?.type === "list" ? "comma list" : "";
+  return `<input type="${type}" ${attrs} value="${unset ? "" : esc(value)}" placeholder="${esc(ph)}" autocomplete="off" spellcheck="false" />`;
+}
 function renderCfgFile(box, data, save, label) {
   box.innerHTML = "";
-  const removed = new Set();
-  for (const sec of data.sections) {
+  const removed = new Set(), known = data.known || {};
+  const inFile = new Map(data.sections.map((sec) => [sec.name, sec]));
+  const order = [...(data.categories || []), ...data.sections.map((x) => x.name)].filter((n, i, a) => a.indexOf(n) === i);
+  const have = new Set(data.sections.flatMap((x) => x.entries.map((e) => e.key)));
+  for (const name of order) {
+    const sec = inFile.get(name) || { name, note: data.notes?.[name] || "", entries: [] };
+    const missing = Object.entries(known).filter(([k, v]) => v.category === name && !have.has(k));
+    if (!sec.entries.length && !missing.length) continue;
     const d = document.createElement("details");
     d.className = "tpl cfg-cat";
     d.open = true;
-    d.innerHTML = `<summary>📁 ${esc(sec.name)} <span class="n">${sec.entries.length}</span></summary>${sec.note ? `<p class="note">${esc(sec.note)}</p>` : ""}
-      ${sec.entries.map((e) => `<div class="cfg-row" data-row="${esc(e.key)}"><div><code>${esc(e.key)}</code>${e.env ? ' <span class="env" title="An environment variable with this name is set on the server and wins over this line">⚠ set by environment</span>' : ""}${e.comment ? `<small>${esc(e.comment).replace(/\n/g, "<br>")}</small>` : ""}</div>
-        <input type="${e.secret ? "password" : "text"}" data-key="${esc(e.key)}" data-orig="${e.secret ? "" : esc(e.value)}" value="${e.secret ? "" : esc(e.value)}"
-          placeholder="${e.secret ? (e.set ? "•••••••• (set) · type to replace" : "(empty) · type a value") : ""}" autocomplete="off" spellcheck="false" />
-        <button type="button" class="rm" title="Remove this line" data-rm="${esc(e.key)}">🗑</button></div>`).join("")}`;
+    const row = (key, e, unset) => {
+      const k = known[key], help = k?.help || e?.comment || "";
+      const secret = unset ? k?.type === "secret" : !!e.secret;
+      const def = k && k.default !== undefined && k.default !== "" && !secret ? `<span class="def">default ${esc(k.default)}</span>` : "";
+      return `<div class="cfg-row${unset ? " unset" : ""}" data-row="${esc(key)}"><div><code>${esc(key)}</code>${unset ? ' <span class="tag-unset">not in the file</span>' : ""}${e?.env ? ' <span class="env" title="An environment variable with this name is set on the server and wins over this line">⚠ set by environment</span>' : ""} ${def}
+          ${help ? `<small>${esc(help).replace(/\n/g, "<br>")}</small>` : ""}</div>
+        ${cfgInput(key, k, unset ? "" : e.value ?? "", secret, e?.set, unset)}
+        ${unset ? "<span></span>" : `<button type="button" class="rm" title="Remove this line" data-rm="${esc(key)}">🗑</button>`}</div>`;
+    };
+    d.innerHTML = `<summary>📁 ${esc(name)} <span class="n">${sec.entries.length}${missing.length ? ` + ${missing.length} not set` : ""}</span></summary>${(sec.note || data.notes?.[name]) ? `<p class="note">${esc(sec.note || data.notes[name])}</p>` : ""}
+      ${sec.entries.map((e) => row(e.key, e, false)).join("")}${missing.map(([key]) => row(key, null, true)).join("")}`;
     box.appendChild(d);
   }
   const foot = document.createElement("div");
-  foot.innerHTML = `<div class="cfg-add"><input type="text" data-newkey placeholder="New setting name (e.g. LOG_LEVEL) · goes into its category" /><input type="text" data-newval placeholder="Value" /></div>
+  foot.innerHTML = `<div class="cfg-add"><input type="text" data-newkey placeholder="Another setting name · goes into its category" /><input type="text" data-newval placeholder="Value" /></div>
     <div class="cfg-save"><span class="form-error"></span><button class="btn btn-grad" type="button" data-save>💾 Save ${esc(label)}</button></div>`;
   box.appendChild(foot);
-  box.querySelectorAll("input[data-key]").forEach((i) => i.addEventListener("input", () => i.classList.toggle("changed", i.value !== i.dataset.orig)));
+  const fields = () => box.querySelectorAll("input[data-key], select[data-key]");
+  fields().forEach((i) => i.addEventListener(i.tagName === "SELECT" ? "change" : "input", () => i.classList.toggle("changed", i.value !== i.dataset.orig)));
   box.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => {
     const k = b.dataset.rm, row = b.closest(".cfg-row");
     if (removed.has(k)) removed.delete(k); else removed.add(k);
@@ -577,12 +608,17 @@ function renderCfgFile(box, data, save, label) {
   }));
   foot.querySelector("[data-save]").onclick = async () => {
     const changes = {};
-    box.querySelectorAll("input[data-key]").forEach((i) => { if (!removed.has(i.dataset.key) && i.value !== i.dataset.orig && !(i.type === "password" && i.value === "")) changes[i.dataset.key] = i.value; });
+    fields().forEach((i) => {
+      if (removed.has(i.dataset.key) || i.value === i.dataset.orig) return;
+      if (i.type === "password" && i.value === "") return; // secret left as it is
+      if (i.dataset.unset && i.value === "") return;        // still not set
+      changes[i.dataset.key] = i.value;
+    });
     const nk = foot.querySelector("[data-newkey]").value.trim();
     if (nk) changes[nk] = foot.querySelector("[data-newval]").value;
     const remove = [...removed];
     if (!Object.keys(changes).length && !remove.length) return toast("Nothing changed");
-    const list = [...Object.keys(changes), ...remove.map((r) => "remove " + r)];
+    const list = [...Object.keys(changes).map((k) => `${k} = ${known[k]?.type === "secret" || /pass|secret|key|token/i.test(k) ? "••••" : changes[k]}`), ...remove.map((r) => "remove " + r)];
     if (!confirm(`Save ${list.length} change(s) to ${label}?\n\n${list.join("\n")}\n\nThey apply after a restart.`)) return;
     try {
       await save({ changes, remove });
@@ -590,6 +626,61 @@ function renderCfgFile(box, data, save, label) {
       return true;
     } catch (err) { foot.querySelector(".form-error").textContent = err.message; }
   };
+}
+
+/**
+ * app_config (database) section as a form: one field per key with its help (settings-help.json → /api/admin/config help).
+ * true/false = switch, numbers = number box, text = text box, lists/objects = a small JSON box. "{ } JSON" edits the whole section raw.
+ */
+function renderAppCfgSection(sec, value, help, note) {
+  const d = document.createElement("details");
+  d.className = "tpl dbsec";
+  const keys = Object.keys(value || {});
+  const field = (k) => {
+    const v = value[k], h = help[`${sec}.${k}`] || {}, id = `ac-${sec}-${k}`;
+    const kind = typeof v === "boolean" || h.type === "bool" ? "bool" : typeof v === "number" || h.type === "number" ? "number" : v !== null && typeof v === "object" || h.type === "json" ? "json" : "text";
+    const input = kind === "bool" ? `<label class="ac-switch"><input type="checkbox" id="${id}" data-k="${esc(k)}" data-kind="bool" ${v ? "checked" : ""}/> <span>${v ? "On" : "Off"}</span></label>`
+      : kind === "number" ? `<input type="number" step="any" id="${id}" data-k="${esc(k)}" data-kind="number" value="${esc(v ?? "")}" />`
+      : kind === "json" ? `<textarea id="${id}" data-k="${esc(k)}" data-kind="json" rows="${Math.min(8, JSON.stringify(v, null, 2).split("\n").length)}" spellcheck="false">${esc(JSON.stringify(v, null, 2))}</textarea>`
+      : `<input type="text" id="${id}" data-k="${esc(k)}" data-kind="text" value="${esc(v ?? "")}" spellcheck="false" />`;
+    return `<div class="cfg-row ac-row" data-row="${esc(sec + "." + k)}"><div><label for="${id}"><code>${esc(k)}</code></label>${h.help ? `<small>${esc(h.help)}</small>` : ""}</div>${input}<span></span></div>`;
+  };
+  d.innerHTML = `<summary>🗃 ${esc(sec)} <span class="s">${esc(note || "")}</span></summary>
+    <div class="ac-form">${keys.map(field).join("")}</div>
+    <textarea class="ac-raw" spellcheck="false" hidden></textarea>
+    <div class="form-actions"><button class="btn btn-ghost" type="button" data-raw>{ } JSON</button><span class="form-error"></span><button class="btn btn-grad" type="button" data-save>💾 Save ${esc(sec)}</button></div>`;
+  const raw = d.querySelector(".ac-raw"), form = d.querySelector(".ac-form");
+  d.querySelectorAll('[data-kind="bool"]').forEach((c) => c.addEventListener("change", () => (c.nextElementSibling.textContent = c.checked ? "On" : "Off")));
+  const read = () => {
+    if (!raw.hidden) return JSON.parse(raw.value);
+    const out = { ...value };
+    for (const el of form.querySelectorAll("[data-k]")) {
+      const k = el.dataset.k;
+      if (el.dataset.kind === "bool") out[k] = el.checked;
+      else if (el.dataset.kind === "number") out[k] = el.value === "" ? null : Number(el.value);
+      else if (el.dataset.kind === "json") { try { out[k] = JSON.parse(el.value); } catch (e) { throw new Error(`${k}: not valid JSON (${e.message})`); } }
+      else out[k] = el.value;
+    }
+    return out;
+  };
+  d.querySelector("[data-raw]").onclick = () => {
+    const err = d.querySelector(".form-error"); err.textContent = "";
+    try {
+      if (raw.hidden) { raw.value = JSON.stringify(read(), null, 2); raw.hidden = false; form.hidden = true; }
+      else { value = JSON.parse(raw.value); form.innerHTML = Object.keys(value).map(field).join(""); raw.hidden = true; form.hidden = false; }
+    } catch (e) { err.textContent = e.message; }
+  };
+  d.querySelector("[data-save]").onclick = async () => {
+    const err = d.querySelector(".form-error"); err.textContent = "";
+    let v;
+    try { v = read(); } catch (e) { err.textContent = e.message; return; }
+    try {
+      const r = await api(`api/admin/config/${encodeURIComponent(sec)}`, { method: "PUT", body: JSON.stringify(v) });
+      value = r.value || v;
+      toast(`✓ ${sec} saved`); loadLog(); loadSettings();
+    } catch (e2) { err.textContent = e2.message; }
+  };
+  return d;
 }
 document.querySelectorAll(".cfg-filter").forEach((inp) => inp.addEventListener("input", () => {
   const q = inp.value.trim().toLowerCase();
@@ -616,24 +707,10 @@ async function loadServer() {
       loadServer();
     }, "web app settings");
   } catch (e) { $("webCfg").innerHTML = `<div class="empty">The web app didn't answer: ${esc(e.message)}</div>`; }
-  // app_config (database): one JSON editor per section
-  const { config, sections } = await api("api/admin/config");
+  // app_config (database): one form per section, a field per setting with its help
+  const { config, sections, help } = await api("api/admin/config");
   $("dbConfig").innerHTML = "";
-  for (const sec of Object.keys(config)) {
-    const d = document.createElement("details");
-    d.className = "tpl dbsec";
-    d.innerHTML = `<summary>🗃 ${esc(sec)} <span class="s">${esc((sections && sections[sec]) || "")}</span></summary><textarea spellcheck="false"></textarea>
-      <div class="form-actions"><span class="form-error"></span><button class="btn btn-grad" type="button">💾 Save ${esc(sec)}</button></div>`;
-    d.querySelector("textarea").value = JSON.stringify(config[sec], null, 2);
-    d.querySelector("button").onclick = async () => {
-      let v;
-      try { v = JSON.parse(d.querySelector("textarea").value); } catch (e) { d.querySelector(".form-error").textContent = "Not valid JSON: " + e.message; return; }
-      d.querySelector(".form-error").textContent = "";
-      try { await api(`api/admin/config/${encodeURIComponent(sec)}`, { method: "PUT", body: JSON.stringify(v) }); toast(`✓ ${sec} saved`); loadLog(); loadSettings(); }
-      catch (err) { d.querySelector(".form-error").textContent = err.message; }
-    };
-    $("dbConfig").appendChild(d);
-  }
+  for (const sec of Object.keys(config)) $("dbConfig").appendChild(renderAppCfgSection(sec, config[sec], help || {}, sections && sections[sec]));
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
