@@ -180,7 +180,7 @@
           <div class="field">
             <label for="suUser">Username</label>
             <div class="inp"><span class="ico">👤</span>
-            <input type="text" id="suUser" autocomplete="username" placeholder="e.g. riya.s" maxlength="32" required /></div>
+            <input type="text" id="suUser" name="new-username" autocomplete="off" autocapitalize="none" spellcheck="false" data-lpignore="true" data-form-type="other" placeholder="e.g. riya.s" maxlength="32" required /></div>
           </div>
           <div class="field">
             <label for="suEmail">Email <span style="text-transform:none;font-weight:500">(optional)</span></label>
@@ -284,11 +284,26 @@
   $("toUp").onclick = (e) => { e.preventDefault(); showMode(true); };
   $("toIn").onclick = (e) => { e.preventDefault(); showMode(false); };
   // Suggest a username from the name.
+  const fromName = () => $("suName").value.trim().toLowerCase().replace(/\s+/g, ".").replace(/[^a-z0-9._-]/g, "").slice(0, 32);
   $("suName").addEventListener("input", () => {
     if ($("suUser").dataset.touched) return;
-    $("suUser").value = $("suName").value.trim().toLowerCase().replace(/\s+/g, ".").replace(/[^a-z0-9._-]/g, "").slice(0, 32);
+    $("suUser").value = fromName();
   });
-  $("suUser").addEventListener("input", () => { $("suUser").dataset.touched = "1"; });
+  // The browser's autofill may put the email into the username box: a username never has "@", so put the suggestion back
+  // (from the name, else the part before the @). Only real typing counts as "the person chose this username".
+  function fixUser(e) {
+    const v = $("suUser").value;
+    if (v.includes("@")) {
+      $("suUser").value = fromName() || v.split("@")[0].toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 32);
+      delete $("suUser").dataset.touched;
+      return;
+    }
+    if (e?.type === "input" && e.inputType && e.inputType !== "insertReplacementText") $("suUser").dataset.touched = "1";
+  }
+  $("suUser").addEventListener("input", fixUser);
+  $("suUser").addEventListener("change", fixUser);
+  $("suEmail").addEventListener("input", () => fixUser()); // autofill fills both at once
+  $("suEmail").addEventListener("change", () => fixUser());
   function suError(t) { $("suErrText").textContent = t; $("suErr").hidden = false; }
   $("signupForm").onsubmit = async (e) => {
     e.preventDefault();
