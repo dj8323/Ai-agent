@@ -378,7 +378,8 @@ voice_ai_web/          ── frontend team ──
   (`setAllDay`, plan.allDay, 00:00–23:59), `#avHol` + `#avHolCountry` (plan.holidays {on, country}), `#avOffDate/#avOffAdd/#avOffList`
   (plan.offDates, future only), `planToText()` shared with the wizard (`#na247`, `#naHol`). `agents.owner_availability` is VARCHAR(600).
   Tools: calendar = switch + `#calAppBtn` → `#calDialog` (`agents.calendar_app` google|outlook|yahoo|apple|other, settings
-  calendar.app; `calAddLink()` one-click add URLs per event; `#calendarCard` list lives in the pop-up). Emergency = `.emg-grid`
+  calendar.app; `calAddLink()` one-click add URLs per event). The pop-up only connects (2026-12-03): step 1 tiles Google · Outlook · Yahoo ·
+  iCloud · Other (CalDAV; Zoho etc. go here), step 2 sign-in or app-password steps (`CAL_PROVIDERS[].steps`); no meeting list (`loadCalendar` is a no-op without `#calList`). Emergency = `.emg-grid`
   (form left, `renderRules()` → `.emg-card` with ✎ edit / 🗑 on the right). Summaries = `.nf-card` channel cards (`:has(input:checked)` glow).
 - **Animated inputs** (motion.css): focus = `box-glow` ring + lift, hover tint, placeholders `ph-breathe`; off with reduced motion.
 

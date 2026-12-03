@@ -416,7 +416,7 @@ An admin can switch the Dashboard off for a user in ✏️ Edit → access (📊
 
 ## 📅 Connected calendar
 
-Switch on **📅 Calendar** (Agent studio → Tools) and the **Connect a calendar** window opens. Pick **Google Calendar** or **Outlook / Microsoft 365** and sign in, or pick **Yahoo, iCloud, Zoho or Other (CalDAV)** and enter your user name and an app password. Once connected, the agent asks the caller for a day and time, checks it is free in that calendar (and inside the owner's working hours), books it straight in, and offers up to three free times when it is taken. If the caller wants it **right now**, it is booked in the minutes you set in the same window (5 by default). Setup steps for the SuperAdmin and every provider: `docs/TelemuneSmartAi-Calendar-Setup.md`.
+Switch on **📅 Calendar** (Agent studio → Tools) and the **Connect a calendar** window opens. It has two steps: **1** choose **Google, Outlook, Yahoo, iCloud or Other**; **2** connect it: Google and Outlook open a sign-in, Yahoo and iCloud show three short steps for making an app password, and Other (Zoho, Fastmail, Nextcloud, any CalDAV calendar) also asks for its CalDAV address. The window only connects the calendar; it no longer lists meetings. Once connected, the agent asks the caller for a day and time, checks it is free in that calendar (and inside the owner's working hours), books it straight in, and offers up to three free times when it is taken. If the caller wants it **right now**, it is booked a few minutes from now (5 by default, set by the SuperAdmin: `calendar.immediate-minutes`). Setup steps for the SuperAdmin and every provider: `docs/TelemuneSmartAi-Calendar-Setup.md`.
 
 ## Site theme
 

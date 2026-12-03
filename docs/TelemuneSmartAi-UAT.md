@@ -232,7 +232,7 @@ These use paid services or reach real people, so they are run by hand, on purpos
 | MAN-10 | HTTPS from another computer | Open `https://<server-ip>:8443` | Certificate warning once, then the mic works |
 | MAN-11 | Google Calendar | SuperAdmin adds Google keys (Calendar Setup guide); a user connects with Sign in with Google; in a call, ask for a busy time, then a free one | Busy time refused with free options; free time booked and visible in Google Calendar |
 | MAN-12 | Outlook / Microsoft 365 | Same with the Microsoft keys and an Outlook.com or work account | Same, visible in Outlook |
-| MAN-13 | Yahoo / iCloud / Zoho | Connect with an app password; book a meeting in a call | Meeting appears in that calendar |
+| MAN-13 | Yahoo / iCloud / Other (CalDAV, e.g. Zoho) | Connect with an app password; book a meeting in a call | Meeting appears in that calendar |
 | MAN-14 | Right now | Caller: "book me right now" | Booked `calendar.immediate-minutes` from now (backend settings, default 5) if that time is free |
 
 

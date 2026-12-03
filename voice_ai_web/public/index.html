@@ -829,16 +829,22 @@
 
   /* calendar pop-up */
   .cd-dialog { max-width: 560px; }
-  .cd-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0 14px; }
-  .cd-app { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
-    font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; text-align: left; transition: transform .18s ease, border-color .2s ease, box-shadow .2s ease;
+  .cd-step { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font-size: 13px; font-weight: 700; color: var(--text); }
+  .cd-num { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; color: #fff; background: var(--grad); flex: none; }
+  .cd-apps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0 0 4px; }
+  @media (max-width: 560px) { .cd-apps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .cd-app { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 6px 11px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; text-align: center; transition: transform .18s ease, border-color .2s ease, box-shadow .2s ease;
     animation: rise-in .3s ease-out both; }
   .cd-app:nth-child(2) { animation-delay: .04s; } .cd-app:nth-child(3) { animation-delay: .08s; } .cd-app:nth-child(4) { animation-delay: .12s; } .cd-app:nth-child(5) { animation-delay: .16s; }
   .cd-app:hover { transform: translateY(-2px); border-color: var(--c1); }
   .cd-app[aria-checked="true"] { border-color: var(--c1); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c1) 30%, transparent); background: color-mix(in srgb, var(--c1) 8%, var(--panel-2)); }
+  .cd-app b { font-size: 13.5px; } .cd-app small { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .cd-app .cd-logo { width: 36px; height: 36px; border-radius: 10px; font-size: 15px; margin-bottom: 4px; }
+  .cd-howto { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+  .cd-howto a { color: var(--c1); font-weight: 600; }
   .cd-logo { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 13px; flex: none; }
   .cd-logo.g { background: #4285f4; } .cd-logo.o { background: #0f6cbd; } .cd-logo.y { background: #6001d2; } .cd-logo.a { background: #1d1d1f; } .cd-logo.x { background: var(--muted); }
-  .cd-logo.z { background: #e42527; }
   /* connected calendar, connect forms, "right now" minutes */
   .cd-status { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; margin-top: 10px;
     background: color-mix(in srgb, var(--green) 10%, var(--panel-2)); border: 1px solid color-mix(in srgb, var(--green) 35%, var(--border)); }
@@ -1488,30 +1494,31 @@
       <h3 id="cdTitle">📅 Connect a calendar</h3>
       <button class="icon-btn" id="cdClose" type="button" title="Close" aria-label="Close">✕</button>
     </div>
-    <p class="lead">Link the calendar where the meetings should go. The agent checks it for free time before it books, and puts each meeting straight into it.</p>
+    <p class="lead">Pick the calendar the agent books meetings into. It checks it for free time before every booking.</p>
     <div class="cd-msg" id="cdMsg" role="status" hidden></div>
     <div class="cd-status" id="cdStatus" hidden>
       <span class="cd-logo" id="cdStatusLogo" aria-hidden="true"></span>
       <div class="cd-status-text"><b id="cdStatusName"></b><span class="sub" id="cdStatusAcc"></span></div>
       <button class="btn btn-small" id="cdDisconnect" type="button">Disconnect</button>
     </div>
+    <div class="cd-step"><span class="cd-num">1</span><span id="cdStep1">Choose your calendar</span></div>
     <div class="cd-apps" id="cdApps" role="radiogroup" aria-label="Calendar provider">
-      <button type="button" class="cd-app" data-app="google" role="radio"><span class="cd-logo g">G</span>Google Calendar</button>
-      <button type="button" class="cd-app" data-app="microsoft" role="radio"><span class="cd-logo o">O</span>Outlook / Microsoft 365</button>
-      <button type="button" class="cd-app" data-app="yahoo" role="radio"><span class="cd-logo y">Y!</span>Yahoo Calendar</button>
-      <button type="button" class="cd-app" data-app="icloud" role="radio"><span class="cd-logo a">🍎</span>iCloud Calendar</button>
-      <button type="button" class="cd-app" data-app="zoho" role="radio"><span class="cd-logo z">Z</span>Zoho Calendar</button>
-      <button type="button" class="cd-app" data-app="other" role="radio"><span class="cd-logo x">⋯</span>Other (CalDAV)</button>
+      <button type="button" class="cd-app" data-app="google" role="radio"><span class="cd-logo g">G</span><b>Google</b><small>Sign in</small></button>
+      <button type="button" class="cd-app" data-app="microsoft" role="radio"><span class="cd-logo o">O</span><b>Outlook</b><small>Sign in</small></button>
+      <button type="button" class="cd-app" data-app="yahoo" role="radio"><span class="cd-logo y">Y!</span><b>Yahoo</b><small>App password</small></button>
+      <button type="button" class="cd-app" data-app="icloud" role="radio"><span class="cd-logo a">🍎</span><b>iCloud</b><small>App password</small></button>
+      <button type="button" class="cd-app" data-app="other" role="radio"><span class="cd-logo x">⋯</span><b>Other</b><small>CalDAV</small></button>
     </div>
+    <div class="cd-step" id="cdStep2Row" hidden><span class="cd-num">2</span><span id="cdStep2">Connect</span></div>
     <div class="cd-connect" id="cdOauth" hidden>
       <p class="sub" id="cdOauthText"></p>
       <button class="btn btn-primary" id="cdOauthBtn" type="button">Sign in</button>
     </div>
     <form class="cd-connect cd-dav" id="cdDav" hidden autocomplete="off">
-      <p class="sub" id="cdDavHelp"></p>
+      <ol class="cd-howto" id="cdDavHelp"></ol>
       <label class="field">CalDAV address<input id="cdDavUrl" type="url" placeholder="https://caldav.example.com/" /></label>
       <div class="cd-two">
-        <label class="field">User name or email<input id="cdDavUser" autocomplete="username" placeholder="you@example.com" /></label>
+        <label class="field">Email or user name<input id="cdDavUser" autocomplete="username" placeholder="you@example.com" /></label>
         <label class="field">App password<input id="cdDavPass" type="password" autocomplete="new-password" placeholder="xxxx-xxxx-xxxx-xxxx" /></label>
       </div>
       <div class="cd-err" id="cdDavErr" role="alert"></div>
@@ -1519,10 +1526,6 @@
     </form>
     <div class="cd-now">
       <span class="sub" id="calNowNote">⚡ When a caller wants a meeting <b>right now</b>, it is booked 5 minutes from now.</span>
-    </div>
-    <div class="cal-box" id="calendarCard">
-      <div class="cal-head"><span class="sub">Upcoming meetings</span><a class="link" id="icsAll" href="api/calendar/calendar.ics" download>⬇ Export all (.ics)</a></div>
-      <div class="cal-list" id="calList"><div class="empty">No events yet. Ask the agent to book or remind you of something.</div></div>
     </div>
     <div class="form-actions"><button type="button" class="btn btn-primary" id="cdDone">Done</button></div>
   </div>

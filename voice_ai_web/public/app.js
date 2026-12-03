@@ -2337,19 +2337,18 @@ async function loadModels() {
 }
 ["llmSel", "sttSel", "ttsSel"].forEach((id) => $(id).addEventListener("change", () => { $(id).title = $(id).value; markDirty(); }));
 const CAL_APPS = { google: "Google Calendar", outlook: "Outlook", yahoo: "Yahoo Calendar", apple: "Apple Calendar", other: "Other (.ics)" };
-// 📅 Connect a calendar: Google / Microsoft sign in (OAuth); Yahoo, iCloud, Zoho, other = CalDAV with an app password.
+// 📅 Connect a calendar: Google / Outlook sign in (OAuth); Yahoo, iCloud, other (Zoho, Fastmail, Nextcloud…) = CalDAV with an app password.
+// The pop-up only connects: step 1 pick, step 2 sign in / app password (no meeting list there).
 // The connection belongs to the active agent (GET/POST/DELETE /api/calendar-accounts…); calendar.app keeps the one-click add links.
 const CAL_PROVIDERS = {
   google: { name: "Google Calendar", kind: "oauth", app: "google", logo: ["g", "G"] },
   microsoft: { name: "Outlook / Microsoft 365", kind: "oauth", app: "outlook", logo: ["o", "O"] },
   yahoo: { name: "Yahoo Calendar", kind: "dav", app: "yahoo", logo: ["y", "Y!"], url: "https://caldav.calendar.yahoo.com",
-    help: "In Yahoo: Account info → Account security → Generate app password (choose “Other app”). Use your Yahoo email as the user name.", link: "https://login.yahoo.com/account/security" },
+    steps: ["Open your Yahoo account security page", "Generate app password → choose “Other app” → copy it", "Paste it below with your Yahoo email"], link: "https://login.yahoo.com/account/security" },
   icloud: { name: "iCloud Calendar", kind: "dav", app: "apple", logo: ["a", "🍎"], url: "https://caldav.icloud.com",
-    help: "At account.apple.com: Sign-In and Security → App-Specific Passwords → create one. Use your Apple Account email as the user name.", link: "https://account.apple.com/account/manage" },
-  zoho: { name: "Zoho Calendar", kind: "dav", app: "other", logo: ["z", "Z"], url: "https://calendar.zoho.com/caldav/",
-    help: "In Zoho Calendar: Settings → Calendars → your calendar → CalDAV shows its address. Make an app password at accounts.zoho.com → Security → App Passwords.", link: "https://accounts.zoho.com/home#security/app_password" },
+    steps: ["Open your Apple Account page", "Sign-In and Security → App-Specific Passwords → create one", "Paste it below with your Apple Account email"], link: "https://account.apple.com/account/manage" },
   other: { name: "CalDAV calendar", kind: "dav", app: "other", logo: ["x", "⋯"], url: "",
-    help: "Any CalDAV calendar (Fastmail, Nextcloud, Synology…): paste its CalDAV address, your user name and an app password." },
+    steps: ["Find your calendar's CalDAV address in its settings (Zoho, Fastmail, Nextcloud, Synology…)", "Make an app password there", "Paste the address, your user name and the app password below"] },
 };
 const calKey = (acc) => (acc?.provider === "caldav" ? acc.label : acc?.provider) || "";
 async function loadCalAccount() {
@@ -2361,7 +2360,7 @@ function calMsg(text, err = false) { const m = $("cdMsg"); m.hidden = !text; m.t
 function renderCalApp() {
   const acc = state.calAccount, on = $("calToggle").checked;
   $("calAppBtn").hidden = !on;
-  $("calAppBtn").textContent = acc?.connected ? `${acc.status === "error" ? "⚠" : "✅"} ${acc.name} · meetings ›` : "Connect a calendar ›";
+  $("calAppBtn").textContent = acc?.connected ? `${acc.status === "error" ? "⚠ Reconnect" : "✅"} ${acc.name} · change ›` : "Connect a calendar ›";
   // connected card
   $("cdStatus").hidden = !acc?.connected;
   if (acc?.connected) {
@@ -2371,12 +2370,15 @@ function renderCalApp() {
     $("cdStatusAcc").textContent = acc.status === "error" ? acc.lastError || "Connect it again." : `${acc.account || ""} · checks free time and books into it`;
     $("cdStatus").classList.toggle("err", acc.status === "error");
   }
+  $("cdStep1").textContent = acc?.connected ? "Use a different calendar" : "Choose your calendar";
   const pick = state.calPick || calKey(acc);
   document.querySelectorAll("#cdApps .cd-app").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.app === pick)));
   const pv = CAL_PROVIDERS[state.calPick];
   const fresh = state.calPick && (!acc?.connected || state.calPick !== calKey(acc) || acc.status === "error");
   $("cdOauth").hidden = !(fresh && pv?.kind === "oauth");
   $("cdDav").hidden = !(fresh && pv?.kind === "dav");
+  $("cdStep2Row").hidden = !fresh;
+  if (fresh) $("cdStep2").textContent = pv?.kind === "oauth" ? `Sign in to ${pv.name}` : `Connect ${pv.name} with an app password`;
   if (fresh && pv?.kind === "oauth") {
     const ready = acc?.providers?.[state.calPick];
     const who = state.calPick === "google" ? "Google" : "Microsoft";
@@ -2388,10 +2390,14 @@ function renderCalApp() {
   }
   if (fresh && pv?.kind === "dav") {
     $("cdDavHelp").innerHTML = "";
-    $("cdDavHelp").append(pv.help + " ");
-    if (pv.link) { const a = document.createElement("a"); a.href = pv.link; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Open it ↗"; $("cdDavHelp").append(a); }
+    pv.steps.forEach((t, i) => {
+      const li = document.createElement("li");
+      if (i === 0 && pv.link) { const a = document.createElement("a"); a.href = pv.link; a.target = "_blank"; a.rel = "noopener"; a.textContent = t + " ↗"; li.append(a); }
+      else li.textContent = t;
+      $("cdDavHelp").append(li);
+    });
     if (!$("cdDavUrl").dataset.for || $("cdDavUrl").dataset.for !== state.calPick) { $("cdDavUrl").value = pv.url; $("cdDavUrl").dataset.for = state.calPick; }
-    $("cdDavUrl").closest(".field").hidden = !!pv.url && state.calPick !== "zoho";
+    $("cdDavUrl").closest(".field").hidden = !!pv.url;
   }
   // "right now" bookings: calendar.immediate-minutes in the backend application.properties (SuperAdmin → Server)
   const im = acc?.immediateMinutes ?? 5;
@@ -2402,7 +2408,6 @@ function openCalDialog() {
   calMsg("");
   renderCalApp();
   $("calDialog").classList.add("open");
-  loadCalendar();
   loadCalAccount();
 }
 const closeCalDialog = () => $("calDialog").classList.remove("open");
@@ -2415,7 +2420,7 @@ $("cdApps").addEventListener("click", (e) => {
   const app = CAL_PROVIDERS[state.calPick]?.app;
   if (app && app !== state.calApp) { state.calApp = app; markDirty(); } // the one-click "add" links follow the provider
   $("cdDavErr").textContent = ""; calMsg("");
-  renderCalApp(); loadCalendar();
+  renderCalApp();
   (state.calPick && CAL_PROVIDERS[state.calPick].kind === "dav" ? $("cdDavUser") : $("cdOauthBtn")).focus({ preventScroll: true });
 });
 $("cdOauthBtn").addEventListener("click", async () => {
@@ -2865,8 +2870,9 @@ async function addCalendarEvent(raw, turn) {
 
 async function loadCalendar() {
   if (!SETTINGS.calendar?.enabled) return;
-  const events = await fetch("api/calendar").then((r) => r.json());
   const box = $("calList");
+  if (!box) return; // the meeting list is no longer shown in the Connect a calendar pop-up
+  const events = await fetch("api/calendar").then((r) => r.json());
   box.innerHTML = "";
   if (!events.length) { box.innerHTML = '<div class="empty">No events yet. Ask the agent to book or remind you of something.</div>'; return; }
   const nowIso = new Date().toISOString();
@@ -3140,8 +3146,8 @@ const TOURS = [
   { id: "calendar", icon: "📅", needs: ["tab.tools", "tool.calendar"], title: "Calendar", needsAgent: true, desc: "Let the agent book meetings, and add them to Google, Outlook, Yahoo or Apple.",
     steps: [
       { target: "label[for=calToggle]", before: goTab("calendar"), title: "Switch it on", text: "👉 Switch on **📅 Calendar**. A window opens to connect your calendar.", ready: () => $("calToggle").checked, auto: true },
-      { target: "#calAppBtn", before: goTab("calendar"), title: "Connect your calendar", text: "👉 Click it to connect **Google, Outlook / Microsoft 365, Yahoo, iCloud, Zoho or any CalDAV** calendar.", done: () => isOpen("calDialog"), next: true, nextLabel: "Skip" },
-      { target: () => (isOpen("calDialog") ? "#cdApps" : "#calAppBtn"), title: "How the agent books", text: "Google and Outlook: **Sign in with…**. Yahoo, iCloud, Zoho, other: an **app password**. Then the agent asks the caller for a day and time, **checks it is free**, books it into this calendar, and offers other times when it's taken. \"Right now\" means in the minutes you set here.", next: true },
+      { target: "#calAppBtn", before: goTab("calendar"), title: "Connect your calendar", text: "👉 Click it to connect **Google, Outlook, Yahoo, iCloud** or any other (CalDAV) calendar.", done: () => isOpen("calDialog"), next: true, nextLabel: "Skip" },
+      { target: () => (isOpen("calDialog") ? "#cdApps" : "#calAppBtn"), title: "How the agent books", text: "Google and Outlook: **Sign in with…**. Yahoo, iCloud, other: an **app password**. Then the agent asks the caller for a day and time, **checks it is free**, books it into this calendar, and offers other times when it's taken. \"Right now\" means in the minutes you set here.", next: true },
     ] },
   { id: "emergency", icon: "🚨", needs: ["tab.tools", "tool.emergency"], title: "Emergency contacts", needsAgent: true, desc: "Give callers the right number, WhatsApp or email in an emergency.",
     steps: [
