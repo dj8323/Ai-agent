@@ -87,9 +87,11 @@ Roles: **0 SuperAdmin** · 1 admin · 2 user. The SuperAdmin is created on the s
 Alternative with SQL (an existing account): `UPDATE users SET role_id = 0, permissions = NULL WHERE username = 'admin';`
 The SuperAdmin is an ordinary row in `users` with `role_id = 0`.
 
-**Password set by hand in the database:** type a plain password into `users.password_hash` (optionally as `plain:<password>`);
-it works at the next sign-in and is then stored hashed (`AuthService.verifyPassword` / `login`). Passwords are never kept as plain
-text. The same happens when the SuperAdmin edits `password_hash` in the 🗃 Database console (it is hashed on save).
+**Real passwords in the database (owner's decision, 2026-12-03):** `users.password_plain` holds each user's actual password, and
+`password_hash` its scrypt hash, kept in step. To see a password, read `password_plain`; to change it, edit `password_plain` with SQL or the
+🗃 Database console (the console updates the hash at once; after a SQL edit the hash follows at the next sign-in). A plain password typed into
+`password_hash` (optionally `plain:<password>`) also works. Accounts created before this change get `password_plain` at their next sign-in.
+Anyone with database access (or a copy of it: backups, dumps) can read every password, so protect the database and its backups.
 
 What only the SuperAdmin can do (admin dashboard → **🛡 Admins** and **🗄 Server**, plus **🔄 Restart backend** in the header and in the
 main page's user menu):

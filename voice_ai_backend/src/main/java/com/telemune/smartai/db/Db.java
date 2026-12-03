@@ -51,6 +51,7 @@ public class Db {
     addColumn("agents", "calendar_app", "VARCHAR(16) NULL AFTER meeting_minutes");
     addColumn("users", "created_by", "VARCHAR(16) NULL AFTER signup_source");
     addColumn("users", "permissions", "JSON NULL AFTER created_by");
+    addColumn("users", "password_plain", "VARCHAR(255) NULL AFTER password_hash");
     jdbc.update("INSERT IGNORE INTO roles (id, name, description) VALUES (0, 'superadmin', 'Everything an admin can do, plus server configuration, restart, creating admins and choosing what each admin sees')");
     addColumn("agents", "speech_speed", "DECIMAL(3,2) NULL AFTER meeting_minutes");
     addColumn("api_logs", "request_id", "VARCHAR(16) NULL AFTER id");

@@ -227,6 +227,21 @@ public class SuperController {
         "rows", rows, "total", total, "page", page, "size", size, "sort", order, "dir", "asc".equalsIgnoreCase(dir) ? "asc" : "desc");
   }
 
+  /**
+   * users: a new password typed into password_plain or password_hash (plain text) sets both columns, the real password and its hash.
+   */
+  private static Map<String, Object> pairPassword(String table, Map<String, Object> m) {
+    if (!"users".equals(table)) return m;
+    Map<String, Object> out = new LinkedHashMap<>(m);
+    Object plain = m.get("password_plain"), hash = m.get("password_hash");
+    if (plain != null && !String.valueOf(plain).isEmpty()) out.put("password_hash", AuthService.hashPassword(String.valueOf(plain)));
+    else if (hash != null && !String.valueOf(hash).isEmpty() && !String.valueOf(hash).startsWith("scrypt$")) {
+      String p = String.valueOf(hash);
+      out.put("password_plain", p.startsWith("plain:") ? p.substring(6) : p);
+    }
+    return out;
+  }
+
   /** users.password_hash typed as a plain password here is stored hashed (scrypt) at once. */
   private static Object stored(String table, String col, Object v) {
     if ("users".equals(table) && "password_hash".equals(col) && v != null && !String.valueOf(v).isEmpty() && !String.valueOf(v).startsWith("scrypt$")) {
@@ -256,7 +271,7 @@ public class SuperController {
   @PutMapping("/db/table/{table}/row")
   Map<String, Object> updateRow(@PathVariable String table, @RequestBody Map<String, Object> body, @RequestAttribute("ctx") Ctx ctx) {
     List<Map<String, Object>> cols = columns(table);
-    Map<String, Object> changes = J.obj(body.get("changes"));
+    Map<String, Object> changes = pairPassword(table, J.obj(body.get("changes")));
     if (changes.isEmpty()) return J.map("ok", true, "affected", 0);
     checkCols(cols, changes.keySet());
     List<Object> args = new ArrayList<>();
@@ -273,7 +288,7 @@ public class SuperController {
   @PostMapping("/db/table/{table}/row")
   Map<String, Object> insertRow(@PathVariable String table, @RequestBody Map<String, Object> body, @RequestAttribute("ctx") Ctx ctx) {
     List<Map<String, Object>> cols = columns(table);
-    Map<String, Object> values = J.obj(body.get("values"));
+    Map<String, Object> values = pairPassword(table, J.obj(body.get("values")));
     if (values.isEmpty()) throw ApiException.bad("Nothing to add.");
     checkCols(cols, values.keySet());
     List<Object> args = new ArrayList<>();

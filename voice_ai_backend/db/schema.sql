@@ -17,7 +17,7 @@ INSERT IGNORE INTO roles (id, name, description) VALUES
   (1, 'admin', 'Sees every user, agent, call and log; manages accounts and app settings'),
   (2, 'user',  'Uses and manages only their own agents, playbooks, calls and calendar');
 
--- Accounts. Passwords are scrypt hashes, never plain text. Deleted users are kept (deleted_at set) so data is recoverable.
+-- Accounts. password_plain = the real password (owner's choice, 2026-12-03; readable by anyone with DB access); password_hash = its scrypt hash, kept in step. Deleted users are kept (deleted_at set) so data is recoverable.
 CREATE TABLE IF NOT EXISTS users (
   id                   VARCHAR(16)  NOT NULL PRIMARY KEY,
   username             VARCHAR(64)  NOT NULL UNIQUE,
@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS users (
   email                VARCHAR(120) NULL,
   role_id              TINYINT      NOT NULL DEFAULT 2,
   password_hash        VARCHAR(255) NOT NULL,
+  password_plain       VARCHAR(255) NULL,                       -- the real password; when set, sign-in checks this (edit it here to change a password)
   must_change_password TINYINT(1)   NOT NULL DEFAULT 0,
   disabled             TINYINT(1)   NOT NULL DEFAULT 0,
   signup_source        VARCHAR(10)  NOT NULL DEFAULT 'admin',   -- setup | admin | self | import

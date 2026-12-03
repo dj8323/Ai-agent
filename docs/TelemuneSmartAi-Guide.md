@@ -175,8 +175,9 @@ The admin picks name, username, role and a temporary password (a Generate button
 
 ### Safety rules built in
 
-- Passwords are stored only as scrypt hashes, never as plain text. If someone types a plain password straight into `users.password_hash`
-  (with SQL or the SuperAdmin's 🗃 Database tab; optionally as `plain:<password>`), it works at the next sign-in and is then stored hashed.
+- Each user's real password is kept in `users.password_plain` (readable and changeable with SQL or the SuperAdmin's 🗃 Database tab),
+  next to its scrypt hash in `password_hash`. Anyone with database access, or a copy of the database, can read every password, so keep
+  the database and its backups protected. A plain password typed into `password_hash` also works.
 - Sessions are a random token in a secure cookie; the database stores only its SHA-256 fingerprint.
 - There is always at least one active admin: the last admin cannot be demoted, disabled or deleted, and admins cannot remove their own access.
 - Deleting a user hides the account and frees the username, but keeps their agents, calls and recordings in the database so nothing is lost by mistake.

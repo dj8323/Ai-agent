@@ -83,8 +83,11 @@ at `/` or under e.g. `https://tryai.telemune.com/smart-ai/` with no edits when t
   (`LogService.listActivity`); the dashboard opens on 👤 User activity. Tutorials: `TOURS` items take `needs` / `needsAny`
   (features) and steps `feature`; `tourAllowed()` hides what an account can't use.
 
-- **Password typed into the DB:** a plain value in `users.password_hash` (optionally `plain:<pw>`) works at the next sign-in and is then
-  stored hashed (`AuthService.isPlainStored/verifyPassword/login`). Passwords are never stored in plain text.
+- **Real passwords are kept (owner's decision, 2026-12-03):** `users.password_plain` holds each user's actual password, readable in MySQL
+  and the 🗃 Database console; `password_hash` (scrypt) is kept in step. Sign-in checks `password_plain` when set (`AuthService.checkUser`),
+  else the hash; every save (sign-up, admin reset, change own password, SuperAdmin/first admin) writes both (`storePassword`). Change a password
+  by editing `password_plain` (SQL or console; the hash follows at the next sign-in / on console save). A plain value typed into `password_hash`
+  (optionally `plain:<pw>`) also works and is copied into `password_plain`. Accounts made before this get `password_plain` at their next sign-in.
 - `/login.html` → POST `/api/login` → HttpOnly `tsa_session` cookie (`app_config.auth.sessionHours`, or `rememberDays`
   with "Keep me signed in"). The sessions table stores only the SHA-256 of the token.
 - **Self sign-up**: "Create account" tab → POST `/api/signup` → role 2, signed in. **New accounts start with no agents**
@@ -459,7 +462,7 @@ Shown names ≠ hash routes: 📊 Insights = `#dashboard`, 💬 Conversations = 
 
 ## Testing tips
 
-- **UAT (2026-11-20, last run 2026-12-02: 69 passed, 0 failed, 2 skipped = AI):** `node uat/run-uat.mjs` = 71 API acceptance tests (MySQL settings read from
+- **UAT (2026-11-20, last run 2026-12-03: 70 passed, 0 failed, 2 skipped = AI):** `node uat/run-uat.mjs` = 72 API acceptance tests (MySQL settings read from
   `voice_ai_backend/application.properties`; SUP-01…06 need `UAT_SUPER_USER/PASS`) with its own tester accounts (`uat.*.<run>`, deleted at the
   end; `--keep`, `--cleanup <run|all>`, `--ai`, `UAT_SUPER_USER/PASS`). Plan, screen checks, manual cases, known issues and
   sign-off: `docs/TelemuneSmartAi-UAT.md` (+ PDF). Reports in `uat/reports/` (gitignored). Add a case there for every new feature.

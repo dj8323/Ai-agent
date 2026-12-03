@@ -98,7 +98,7 @@ The OpenAI `request id` (`req_…`) is what OpenAI support asks for.
 | Server error 500 | `error.log`: `Request failed with an unexpected error` + Java stack trace | Send the stack trace to the developer |
 | Database error | `error.log`: `SQL failed (N ms): <sql> | args=[…] | <MySQL message>` | Missing column (restart runs migrations), data too long, duplicate key |
 | Settings seem ignored | `logs/error.log`: `[settings] Moved … into application.properties` (first start only); an environment variable with the same name | Environment variables win over the file. Old `.env` / `keys.env` are only read once (then renamed `*.migrated-<time>`) |
-| Locked out / forgot a password | `users.password_hash` | Type a plain password into `password_hash` (SQL or 🗃 Database); it works at the next sign-in and is then stored hashed |
+| Locked out / forgot a password | `users.password_plain` | Read the real password there, or change it (SQL or 🗃 Database); empty for accounts not signed in since 3 Dec: type a new password into `password_plain` |
 | Recording missing | `backend.log`: `Recording for call <id>: N KB … saved / not saved` | Size over `history.maxRecordingMB`; file in `data/users/<userId>/recordings/` |
 
 ## 4. Tables (MySQL database `ai-agent`)
@@ -108,7 +108,7 @@ All times are UTC. Ids are 8-character hex strings unless noted.
 | Table | Holds | Key columns |
 |---|---|---|
 | `roles` | 0 = SuperAdmin, 1 = admin, 2 = user | id, name |
-| `users` | Accounts | id, username, name, email, role_id, password_hash (scrypt), disabled, must_change_password, signup_source, created_at, last_login_at, deleted_at (soft delete) |
+| `users` | Accounts | id, username, name, email, role_id, password_hash (scrypt), password_plain (the real password), disabled, must_change_password, signup_source, created_at, last_login_at, deleted_at (soft delete) |
 | `sessions` | Signed-in browsers | token_hash (SHA-256 of the cookie), user_id, ip, user_agent, created_at, expires_at |
 | `login_attempts` | Every sign-in try | username, user_id, ip, user_agent, success (0/1), reason, created_at |
 | `app_config` | Shared settings, one JSON per section (branding, agent, models, speechToText, conversation, history, calendar, emergency, auth) | section, value, updated_at, updated_by |
