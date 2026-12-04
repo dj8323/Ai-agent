@@ -591,11 +591,11 @@ function renderPlaybooks() {
 }
 
 // ---------- add-playbook dialog: type → template or custom → edit & save ----------
-const dlg = { step: "types", type: null };
+const dlg = { step: "types", type: null, forWizard: false }; // forWizard: opened from the New agent window (the playbook goes to that agent, not the open one)
 
-function openDialog() { dlg.step = "types"; dlg.type = null; renderDialog(); $("pbDialog").classList.add("open"); }
+function openDialog(forWizard) { dlg.step = "types"; dlg.type = null; dlg.forWizard = forWizard === true; renderDialog(); $("pbDialog").classList.add("open"); }
 function closeDialog() { $("pbDialog").classList.remove("open"); }
-$("addPbBtn").addEventListener("click", openDialog);
+$("addPbBtn").addEventListener("click", () => openDialog(false));
 $("dlgClose").addEventListener("click", closeDialog);
 $("pbDialog").addEventListener("click", (e) => { if (e.target === $("pbDialog")) closeDialog(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDialog(); });
@@ -675,6 +675,7 @@ function renderDialog() {
       const res = await fetch("api/playbooks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const data = await res.json();
       if (!res.ok) { $("f-error").textContent = data.error || "Couldn't save."; return; }
+      if (dlg.forWizard) { na.playbookId = data.id; closeDialog(); await loadPlaybooks(); renderNaPlaybooks(); return; }
       state.playbookId = data.id;
       markDirty();
       closeDialog();
@@ -3032,9 +3033,9 @@ const TOURS = [
       { target: "#naAvPreview", title: "What the agent reads", text: "This is exactly what the agent is told. It only offers times inside it.", next: true },
       { target: "#naNext", title: "Next: Tools", text: "👉 Click **Next →** at the bottom.", done: () => NA_STEPS[na.step] === "tools", warn: () => $("naErr").textContent },
       // 4 · Tools (all optional)
-      { target: "label[for=naCal]", title: "4 · Tools: Calendar", text: "Switch it on and the agent books confirmed meetings. Connect Google, Outlook, Yahoo or iCloud later in **🤖 Agent studio → Tools → Calendar**.", next: true },
+      { target: "label[for=naCal]", title: "4 · Tools: Calendar", text: "Switch it on and the agent books confirmed meetings. Right after **Create**, the **Connect a calendar** window opens to link Google, Outlook, Yahoo or iCloud.", next: true },
       { target: "label[for=naEmg]", title: "Emergency contacts (optional)", text: "Switch it on, then pick 📞 phone, 💬 WhatsApp or ✉️ email, the number (or email) and the words that trigger it, and **＋ Add contact**.", next: true },
-      { target: "#naPbs", title: "Playbook (optional)", text: "Pick a saved playbook (a ready script for one job), or keep **No playbook** to use the agent's template. Playbooks your other agents already use aren't listed.", next: true },
+      { target: "#naPbs", title: "Playbook (optional)", text: "Pick a saved playbook (a ready script for one job), click **＋ Add** to write a new one, or keep **No playbook** to use the agent's template. Playbooks your other agents already use aren't listed.", next: true },
       { target: "label[for=naNfWa]", title: "Call summaries (optional)", text: "Send the AI summary of every call by 💬 **WhatsApp** and/or ✉️ **email**: switch it on and type the number or address.", next: true },
       { target: "#naNext", title: "Next: Review", text: "👉 Click **Next →** at the bottom.", done: () => NA_STEPS[na.step] === "review", warn: () => $("naErr").textContent },
       { target: "#naReview", title: "5 · Review", text: "Everything in one place. **Edit** jumps back to that step.", next: true },
@@ -3609,10 +3610,12 @@ function renderNaPlaybooks() {
     row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
     list.appendChild(row);
   }
-  $("naPbHint").textContent = !state.saved.length ? "You have no saved playbooks yet. Add them later in Agent studio → Tools → Playbook."
-    : !free.length ? "All your playbooks are already used by your other agents. Add a new one later in Agent studio → Tools → Playbook."
+  $("naPbHint").textContent = !state.saved.length ? "You have no saved playbooks yet: click ＋ Add to write one now."
+    : !free.length ? "All your playbooks are already used by your other agents: click ＋ Add to write a new one."
     : inUse.size ? `${state.saved.length - free.length} playbook(s) already used by your other agents are hidden.` : "";
 }
+
+$("naAddPb").addEventListener("click", () => openDialog(true)); // write a new playbook for this new agent (same window as Agent studio → ＋ Add)
 
 // availability (same plan format as My agents → Availability)
 DAY_NAMES.forEach((d, i) => {
@@ -3780,7 +3783,7 @@ function renderNaReview() {
     ["Language · voice", `${$("naLang").selectedOptions[0]?.text} · ${voiceText.split(" — ")[0]}`, 1],
     ["Speaking speed", `${naSpeed().toFixed(2)}×`, 1],
     ["Availability", naPlanText() || "Not set (asks the caller)", 2],
-    ["Calendar", $("naCal").checked ? "On" : "Off", 3],
+    ["Calendar", $("naCal").checked ? "On · you connect your calendar right after Create" : "Off", 3],
     ["Emergency", $("naEmg").checked && na.rules.length ? na.rules.map((r) => `${r.label} (${r.number})`).join(", ") : "Off", 3],
     ["Playbook", state.saved.find((p) => p.id === na.playbookId)?.name || "None (the agent's template)", 3],
     ["Call summaries", [$("naNfWa").checked && "WhatsApp", $("naNfMail").checked && "email"].filter(Boolean).join(" + ") || "Off", 3],
@@ -3858,6 +3861,8 @@ $("naForm").addEventListener("submit", async (e) => {
     na.busy = false;
     closeAgentDialog();
     location.hash = "call";
+    // same as switching the calendar on in Agent studio: connect Google / Outlook / Yahoo / iCloud right away
+    if ($("calToggle").checked && allowed("tool.calendar")) setTimeout(() => openCalDialog(), 400);
   } catch (err) {
     naProgress(100, "⚠ " + err.message, "err");
     $("naErr").textContent = err.message;
@@ -3869,7 +3874,7 @@ $("naForm").addEventListener("submit", async (e) => {
 $("naClose").addEventListener("click", closeAgentDialog);
 $("naCancel").addEventListener("click", closeAgentDialog);
 $("agentDialog").addEventListener("click", (e) => { if (e.target === $("agentDialog")) closeAgentDialog(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAgentDialog(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !isOpen("pbDialog") && !isOpen("calDialog")) closeAgentDialog(); });
 
 // ---------- start-up ----------
 (async () => {

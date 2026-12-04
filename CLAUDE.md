@@ -424,7 +424,7 @@ voice_ai_web/          ── frontend team ──
 - **New agent wizard** (`#agentDialog`, `openAgentDialog()`): steps `NA_STEPS` = the Agent studio tabs: profile → voice ("Voice & AI";
   ▶ Play `#naListen`: `fetchSpeech(text, emotion, {voice, language})`, works before the agent exists, beside the `#naSpeed` bar) →
   availability → tools (`.na-tools`: calendar on/off, emergency with `#naEmgCc`, playbook `#naPbs` / `na.playbookId` hiding playbooks
-  another agent already uses, call summaries `#naNfWa`/`#naNfMail` → copied into `#nfWa…` on create) → review. Profile's agent type is a dropdown `#naType`
+  another agent already uses, call summaries `#naNfWa`/`#naNfMail` → copied into `#nfWa…` on create) → review. (2026-12-04) Tools match Agent studio: `#naAddPb` ＋ Add opens the playbook window with `dlg.forWizard` (the new playbook goes to `na.playbookId`, not the open agent); calendar on → `openCalDialog()` right after create (an agent must exist to connect); `#pbDialog`/`#calDialog` z-index 60 sit on top of the wizard; Escape closes only the top dialog. Profile's agent type is a dropdown `#naType`
   (+ `#naTypeDesc`) (`naGo(n)`, `naCheck(step)`, step list `#naSteps` + bar `#naFill`, review `#naReview` with Edit links).
   Create: POST `/api/agents` (profile; `na.created` stops a duplicate on retry) → `switchAgent()` → copy the wizard's
   voice/speed/availability/calendar/emergency into the Agent studio controls → `autoSave()` → `prepareGreeting()`, with the
