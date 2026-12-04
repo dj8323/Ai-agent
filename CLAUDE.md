@@ -398,7 +398,7 @@ voice_ai_web/          ── frontend team ──
   app.js; each step has `target` (selector/array/fn), `title`, `text`, and `done()` (auto-advance when the user did it) or
   Next; also `ready`, `clickIn`, `before` (goTab/goCall), `warn`. Engine: `startTour` → `tourGo` → `tourTick` (200 ms:
   ring `.tour-ring` + card `.tour-card` placement, "Show me again") → `finishTour` (done ids in localStorage
-  `tsa-tours-<userId>`, offers the next tour). Users with no agents get `startTour("first-agent")` on load. Keep the
+  `tsa-tours-<userId>`, offers the next tour). Users with no agents get `startTour("first-agent")` on load. first-agent has one step per wizard control (profile, Voice & AI: STT, TTS, language, voice, speed, ▶ Play; availability; tools) and ends each wizard page with a step on `#naNext` (`done` = the wizard moved on), because a step with only `done` shows no Next button (2026-12-04). Keep the
   tours in step when element ids or flows change. 13 tours: first-agent, dashboard, call, channels, persona, voice, availability,
   calendar (pick → connect → how it books), emergency, playbook, delivery, summaries, account (+ sign-in code / idle sign-out from
   `state.signIn` = /api/config.signIn). Last checked 2026-12-03: every target selector exists (check: extract the `#id`/`.class`/`for=`
