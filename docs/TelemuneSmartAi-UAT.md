@@ -1,11 +1,28 @@
 # TelemuneSmartAi — User Acceptance Testing (UAT)
 
-**Version:** 1.0 · **First run:** 20 Nov 2026 · **Owner:** DJ · **Applies to:** voice_ai_backend + voice_ai_web (`main` from commit `daaf020`)
+**Version:** 1.1 (Phase 1 sign-off) · **First run:** 20 Nov 2026 · **Phase 1 run:** 4 Dec 2026 · **Owner:** DJ · **Applies to:** voice_ai_backend + voice_ai_web (`main`)
 
 This document is the UAT plan, the test cases and the results for TelemuneSmartAi. Keep it next to the code: run the
 automated part before every release, walk through the screen checks, fill in the sign-off, and add new cases here when a
 feature is added.
 
+
+## 0. Phase 1 result (4 Dec 2026)
+
+| Part | Cases | Passed | Failed | Skipped | Notes |
+|---|---|---|---|---|---|
+| Automated (API, `UAT_SUPER_USER=… node uat/run-uat.mjs --ai`) | 79 | **79** | 0 | 0 | Run `120411391d1e`, with the SuperAdmin sign-in and the 2 AI cases, test sign-in code on |
+| Screen checks (browser) | 30 + Phase 1 checks | all | 0 | 0 | Desktop 1280 px and phone 375 px; see section 5 and "Phase 1 screen checks" below |
+
+**Verdict: Phase 1 accepted.** No blocking issues; K-1 (phone header) fixed on 4 Dec. Still to be confirmed by the owner on live (they
+reach real people or accounts): a live web call with the microphone, a real WhatsApp / email code and summary, and a Google / Outlook
+calendar sign-in through the New agent window. Phase 1 scope and what's left for Phase 2: `docs/TelemuneSmartAi-Phase1.md`.
+
+**Phase 1 screen checks (4 Dec 2026):** 🧭 Guides help center (13 topics, search, chips) and 👁 Show me where on all 13 topics (outline
+on the right place, gone after ~3 s or a click); guide card dragged and put back with a double-click; New agent window: Tools page laid
+out like Agent studio, emergency form, playbook ＋ Add, calendar pop-up (app password checked at once, wrong password refused, switch
+off when nothing is connected, Cancel deletes the early-saved agent, Create keeps it); Agent studio calendar switch off when closed
+without a calendar; sign-in loading steps; phones: no sideways scrolling. All passed.
 
 ## 1. Summary of the first run (20 Nov 2026)
 
@@ -240,7 +257,7 @@ These use paid services or reach real people, so they are run by hand, on purpos
 
 | ID | Severity | Issue | Status |
 |---|---|---|---|
-| K-1 | Low | On phones (375 px), the pages lay out about 440–460 px wide because the header (logo, menu, user button) doesn't shrink; the browser zooms out a little. Seen on Conversations and the admin dashboard, before and after these changes | Open — fix the header wrap |
+| K-1 | Low | On phones (375 px), the pages lay out about 440–460 px wide because the header (logo, menu, user button) doesn't shrink; the browser zooms out a little | **Fixed 4 Dec 2026** (menu row may scroll sideways; page fits 375 px) |
 | N-1 | Info | In the API's "last 24 h" line on the admin page, errors include the 4xx answers the UAT causes on purpose (wrong password, refused access) | Expected |
 | N-2 | Info | A conversation saved without `stats.avgResponse` text shows "avg reply —" in its record; the app always sends it, only hand-made records lack it | Expected |
 
@@ -256,6 +273,6 @@ These use paid services or reach real people, so they are run by hand, on purpos
 
 | Role | Name | Date | Result | Signature |
 |---|---|---|---|---|
-| Tested by | | | | |
+| Tested by | DJ | 4 Dec 2026 | Phase 1: 79/79 automated, screen checks passed | |
 | Product owner | | | | |
 | Approved for release | | | | |

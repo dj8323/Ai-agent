@@ -1,6 +1,6 @@
 # TelemuneSmartAi — Product & Technical Guide
 
-18 Nov 2026 · Dhananjay · Version 2.1: Spring Boot backend + web frontend, clean main page with a Agent studio menu, agent templates, availability, caller messages
+4 Dec 2026 · Dhananjay · **Phase 1 (version 3.0)**: three roles with sign-in codes, Agent studio and New agent window, 4 channels, connected calendars, Insights, Guides help center, admin & SuperAdmin pages. Phase 1 scope, process flows and dependencies: `TelemuneSmartAi-Phase1.md`
 
 ## Contents
 
@@ -30,20 +30,22 @@ The app is two applications: a **Spring Boot backend** (Java) that holds all the
 
 | Area | What you get |
 | --- | --- |
-| Accounts | Sign in, self sign-up (Create account), two roles: Admin and User, password change, lockout after 5 wrong tries |
-| Agents | Many agents per user, 15 agent types (Call Assistant, Hospital, Banking, Real Estate, HR, Telecom, Support, Sales and more), each with ready-made templates stored in the database; switch with one click |
+| Accounts | Sign in with a 6-digit code (WhatsApp / email; test code while testing), self sign-up with mobile number, three roles (SuperAdmin, Admin, User), automatic sign-out when idle, lockout after 5 wrong tries |
+| Agents | Many agents per user, 15 agent types with ready-made templates, a 5-step New agent window and 🤖 Agent studio (Profile, Voice & AI, Availability, Tools); everything saves by itself |
 | Persona | Each agent says who it works for and for which organization, with a greeting from its template or its own |
+| Channels | 📞 Web call, 💬 Live chat, 🎤 Voice chat (hold to talk) and WhatsApp |
+| Voice calls | Instant greeting, live captions, accurate speech-to-text, barge-in, emotional replies, automatic hang-up when the caller says goodbye, optional recording |
+| Speech | Speech-to-text by OpenAI, ElevenLabs or AWS; voices by OpenAI, AWS Polly, ElevenLabs or Cartesia; speaking speed 0.5×–2× |
+| Languages | The languages both chosen providers support, most spoken first (English (India), Hindi, Tamil, Telugu, Bengali, Marathi, … ); callers may mix languages |
+| Calendar | Connect Google, Outlook, Yahoo, iCloud or any CalDAV calendar; the agent checks free time, books confirmed meetings and sends invitations |
 | Messages | The agent takes messages for the person it works for (caller name, number, urgency, message) |
-| Voice calls | Web call button, live captions, accurate speech-to-text, emotional replies, automatic hang-up when the caller says goodbye |
-| Languages | 16 languages incl. English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Arabic, Spanish, French, German, Portuguese, Japanese, Mandarin and Jamaican Patois |
-| Voices | 10 OpenAI voices, 20 emotions chosen sentence by sentence |
-| Playbooks | Ready-made call scripts per agent type, or write your own; none selected = the agent's default role |
-| Insights | Per-turn caller intent, mood, language and response time |
-| After the call | AI summary, downloadable summary file, transcript, recording, token and time totals |
-| Calendar | Agent can book events during a call; export as .ics for Google, Outlook or Apple Calendar |
-| Emergency | Keyword detection with a red banner and the right helpline number (112, 108, 100, 101, 1091, 14416 …) |
-| Admin | Dashboard with totals, user management, every agent and call, agent types & templates editor, app settings, sign-in list, activity log |
-| Storage | MySQL tables for users, roles, sessions, sign-in attempts, settings, agent types, templates, agents, playbooks, calls, summaries, calendar, messages and logs |
+| Playbooks | Ready-made call scripts per agent type, or write your own |
+| Emergency | Trigger words show a banner to call / WhatsApp / email the right contact; WhatsApp and email contacts get an alert |
+| After the call | AI summary, transcript, recording, downloads; summary by WhatsApp / email; every channel in Call summaries |
+| Insights | 📊 Start page with totals, charts per day and channel, busiest hours, intents, agents, meetings and messages |
+| Help | 🧭 Guides help center: search, short steps per topic, 👁 Show me where, step-by-step tours with a draggable card |
+| Admin | Dashboard with clickable totals, users and access, every agent, usage, agent types & templates, app settings, site theme, sign-ins, activity log; SuperAdmin: 🗄 Server (settings, live logs, database, restart) |
+| Storage | 19 MySQL tables (users, sessions, codes, settings, agent types, templates, agents, playbooks, calls, summaries, calendar, messages, logs, country codes); recordings on disk |
 | Look | Telemune branding, light and dark theme, a moving "network" background on every page (dots joined by lines that move away from the mouse), glass cards that rise in and lift on hover, a pill-shaped menu bar, chat bubbles that pop in with typing dots while the agent thinks, a ringing Start call button, a cartoon agent with a headset on the call card: a man when the voice is marked male in the voice list (today Cedar, Ballad, Ash, Echo, Verse), otherwise a woman, switching as soon as you change the voice. New voices need no change in the web app: their label ("… (male)" / "… (female)") decides. It breathes and blinks when idle, leans in with sound waves at the ear while listening, looks up with thought bubbles while thinking, and moves its mouth with the voice while speaking; the face shows each sentence's emotion (smile, eyebrows, blush, eyes) (all motion turns off when the computer's "reduce motion" setting is on) |
 
 ## Getting started

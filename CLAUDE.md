@@ -171,6 +171,7 @@ cd voice_ai_web && ./run.sh       # web only (checks Node 22+, makes the HTTPS c
 runScript.sh           Starts both apps (backend run.sh in the background, then web run.sh).
 docs/                  TelemuneSmartAi-Guide.md (+ PDF, images/). Keep it in step when features change.
                        TelemuneSmartAi-Deployment.md: files to copy to a server, every setting to change there, proxy, services, go-live checklist.
+                       TelemuneSmartAi-Phase1.md: Phase 1 completion (4 Dec 2026): scope, Phase 2 candidates, process flows, dependencies, UAT, sign-off.
                        TelemuneSmartAi-Calendar-Setup.md, TelemuneSmartAi-UAT.md (+ PDFs). PDF rebuild:
                        node docs/md2html.mjs docs/TelemuneSmartAi-Guide.md /tmp/guide.html, then Chrome headless
                        --print-to-pdf=docs/TelemuneSmartAi-Guide.pdf file:///tmp/guide.html
@@ -493,7 +494,7 @@ Shown names ≠ hash routes: 📊 Insights = `#dashboard`, 💬 Conversations = 
 
 ## Testing tips
 
-- **UAT (2026-11-20, last run 2026-12-03: 70 passed, 0 failed, 9 skipped = 2 AI + 7 SuperAdmin without UAT_SUPER_USER/PASS; earlier full run 77/0/2):** `node uat/run-uat.mjs` = 79 API acceptance tests (MySQL settings read from
+- **UAT (2026-11-20, last full run 2026-12-04 (Phase 1): 79 passed, 0 failed, 0 skipped with UAT_SUPER_USER/PASS and --ai):** `node uat/run-uat.mjs` = 79 API acceptance tests (MySQL settings read from
   `voice_ai_backend/application.properties`; SUP-01…06 need `UAT_SUPER_USER/PASS`) with its own tester accounts (`uat.*.<run>`, deleted at the
   end; `--keep`, `--cleanup <run|all>`, `--ai`, `UAT_SUPER_USER/PASS`). Plan, screen checks, manual cases, known issues and
   sign-off: `docs/TelemuneSmartAi-UAT.md` (+ PDF). Reports in `uat/reports/` (gitignored). Add a case there for every new feature.

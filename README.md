@@ -4,6 +4,7 @@ Talk to an AI voice agent through a web call button. Speech recognition runs in 
 OpenAI (streamed), and every sentence is spoken by OpenAI TTS in the emotion the agent chose for it.
 
 Full guide: [docs/TelemuneSmartAi-Guide.md](docs/TelemuneSmartAi-Guide.md) (features, how it works, admin, database, settings, troubleshooting).
+Phase 1 (complete, 4 Dec 2026): scope, process flows, dependencies, UAT and sign-off in [docs/TelemuneSmartAi-Phase1.md](docs/TelemuneSmartAi-Phase1.md); deploying on a server: [docs/TelemuneSmartAi-Deployment.md](docs/TelemuneSmartAi-Deployment.md).
 
 Two separate applications, each with its own folder, settings, run script, logs and README, so they can be handed
 to different teams and deployed apart:
