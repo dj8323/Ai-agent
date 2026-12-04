@@ -92,6 +92,7 @@ at `/` or under e.g. `https://tryai.telemune.com/smart-ai/` with no edits when t
   else the hash; every save (sign-up, admin reset, change own password, SuperAdmin/first admin) writes both (`storePassword`). Change a password
   by editing `password` (SQL or console; the hash follows at the next sign-in / on console save). A plain value typed into `password_hash`
   (optionally `plain:<pw>`) also works and is copied into `password`. Accounts made before this get `password` at their next sign-in.
+- Several `tsa_session` cookies (an old one for a more specific path, e.g. from an earlier install under /smart-ai) → `ApiFilter.validSession` uses the first valid one (2026-12-04, live sign-in loop).
 - `/login.html` → POST `/api/login` → HttpOnly `tsa_session` cookie (`app_config.auth.sessionHours`, or `rememberDays`
   with "Keep me signed in"). The sessions table stores only the SHA-256 of the token.
 - **Sign-in code (OTP) + idle sign-out (2026-12-03):** backend application.properties [Sign-in & OTP]: `otp_enabled_wp/_sms/_mail` (1/0/0),
