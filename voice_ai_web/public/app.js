@@ -72,6 +72,26 @@ const $ = (id) => document.getElementById(id);
 
 // Any API call that comes back "not signed in" (session expired, signed out elsewhere) goes to the login page.
 const _fetch = window.fetch.bind(window);
+// Back from a calendar sign-in (?cal=…): tell the other windows of this site. If it was the small sign-in window of a
+// New agent window, that window answers (tsa-cal-ack) and this one closes. A BroadcastChannel is used because Google's
+// pages can cut window.opener.
+let calHandledElsewhere = false;
+(() => {
+  const q = new URLSearchParams(location.search);
+  if (!q.get("cal") || typeof BroadcastChannel !== "function") return;
+  try {
+    const bc = new BroadcastChannel("tsa-cal");
+    bc.onmessage = (e) => {
+      if (e.data?.type !== "tsa-cal-ack" || e.data.agent !== q.get("agent")) return;
+      calHandledElsewhere = true;
+      document.title = "Calendar connected";
+      window.close(); // allowed: a window opened by the app; if the browser refuses, the page says so
+      setTimeout(() => { document.body.innerHTML = '<p style="font:16px system-ui;padding:24px">✅ Done. You can close this window.</p>'; }, 300);
+    };
+    bc.postMessage({ type: "tsa-cal", cal: q.get("cal"), provider: q.get("provider"), agent: q.get("agent"), msg: q.get("msg") });
+  } catch {}
+})();
+
 // Every API call says which of the user's agents it is for (X-Agent-Id), so settings, chat, voice and saved calls
 // all belong to the agent picked in "My agents".
 window.fetch = async (...args) => {
@@ -2358,15 +2378,20 @@ async function loadCalAccount() {
   renderCalApp();
 }
 function calMsg(text, err = false) { const m = $("cdMsg"); m.hidden = !text; m.textContent = text || ""; m.classList.toggle("err", err); }
-// calWizard: the pop-up was opened from the New agent window. The agent doesn't exist yet, so the choice (and, for an app
-// password, the details) is kept in na.cal and used right after ✨ Create agent (connectNaCalendar). Nothing is saved to the open agent.
-let calWizard = false;
+// calWizard: the pop-up was opened from the New agent window. It works exactly as in Agent studio: connecting a calendar
+// first saves the new agent (naEnsureAgent: the calendar belongs to an agent), then connects to THAT agent (X-Agent-Id).
+// App passwords are checked by the calendar server at once; Google / Outlook sign in in a small window (naCalOauth), so the
+// New agent window keeps everything typed. Cancel afterwards deletes that agent again (its calendar link goes with it).
+// The 📅 switch stays on only when a calendar is connected (closing the pop-up without one switches it off).
+let calWizard = false, calJustOn = false;
+const calAcc = () => (calWizard ? na.calAccount || { providers: state.calAccount?.providers, immediateMinutes: state.calAccount?.immediateMinutes } : state.calAccount);
+const calHeaders = () => (calWizard && na.created ? { "Content-Type": "application/json", "X-Agent-Id": na.created.id } : { "Content-Type": "application/json" });
 function renderCalApp() {
-  const acc = calWizard ? { providers: state.calAccount?.providers, immediateMinutes: state.calAccount?.immediateMinutes } : state.calAccount;
-  const on = $("calToggle").checked;
-  $("calAppBtn").hidden = !on;
-  $("calAppBtn").textContent = acc?.connected ? `${acc.status === "error" ? "⚠ Reconnect" : "✅"} ${acc.name} · change ›` : "Connect a calendar ›";
-  // connected card
+  const acc = calAcc(), on = $("calToggle").checked;
+  if (!calWizard) {
+    $("calAppBtn").hidden = !on;
+    $("calAppBtn").textContent = acc?.connected ? `${acc.status === "error" ? "⚠ Reconnect" : "✅"} ${acc.name} · change ›` : "Connect a calendar ›";
+  }
   $("cdStatus").hidden = !acc?.connected;
   if (acc?.connected) {
     const pv = CAL_PROVIDERS[calKey(acc)] || CAL_PROVIDERS.other;
@@ -2376,7 +2401,7 @@ function renderCalApp() {
     $("cdStatus").classList.toggle("err", acc.status === "error");
   }
   $("cdStep1").textContent = acc?.connected ? "Use a different calendar" : "Choose your calendar";
-  const pick = state.calPick || (calWizard ? na.cal?.pick || "" : calKey(acc));
+  const pick = state.calPick || calKey(acc);
   document.querySelectorAll("#cdApps .cd-app").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.app === pick)));
   const pv = CAL_PROVIDERS[state.calPick];
   const fresh = state.calPick && (!acc?.connected || state.calPick !== calKey(acc) || acc.status === "error");
@@ -2387,15 +2412,12 @@ function renderCalApp() {
   if (fresh && pv?.kind === "oauth") {
     const ready = acc?.providers?.[state.calPick];
     const who = state.calPick === "google" ? "Google" : "Microsoft";
-    $("cdOauthText").textContent = ready
-      ? `You'll go to ${who} to sign in and allow calendar access, then come straight back here.${acc?.connected ? " This replaces the calendar connected now." : ""}`
-      : `${who} sign-in isn't set up on this server yet. Ask your SuperAdmin to add the ${who} keys (calendar setup guide).`;
+    $("cdOauthText").textContent = !ready
+      ? `${who} sign-in isn't set up on this server yet. Ask your SuperAdmin to add the ${who} keys (calendar setup guide).`
+      : calWizard ? `A small window opens where you sign in to ${who} and allow calendar access; this window stays open.${acc?.connected ? " This replaces the calendar connected now." : ""}`
+      : `You'll go to ${who} to sign in and allow calendar access, then come straight back here.${acc?.connected ? " This replaces the calendar connected now." : ""}`;
     $("cdOauthBtn").textContent = `Sign in with ${who}`;
     $("cdOauthBtn").disabled = !ready;
-    if (calWizard && ready) {
-      $("cdOauthText").textContent = `Your new agent doesn't exist yet, so this is kept: right after ✨ Create agent you go to ${who} to sign in, then come back to the new agent.`;
-      $("cdOauthBtn").textContent = `✓ Use ${pv.name}`;
-    }
   }
   if (fresh && pv?.kind === "dav") {
     $("cdDavHelp").innerHTML = "";
@@ -2407,8 +2429,6 @@ function renderCalApp() {
     });
     if (!$("cdDavUrl").dataset.for || $("cdDavUrl").dataset.for !== state.calPick) { $("cdDavUrl").value = pv.url; $("cdDavUrl").dataset.for = state.calPick; }
     $("cdDavUrl").closest(".field").hidden = !!pv.url;
-    $("cdDavBtn").textContent = calWizard ? `✓ Use ${pv.name}` : "Connect";
-    if (calWizard && na.cal?.pick === state.calPick && na.cal.kind === "dav") { $("cdDavUser").value = na.cal.username; $("cdDavUrl").value = na.cal.url; }
   }
   // "right now" bookings: calendar.immediate-minutes in the backend application.properties (SuperAdmin → Server)
   const im = acc?.immediateMinutes ?? 5;
@@ -2422,17 +2442,31 @@ function openCalDialog() {
   $("calDialog").classList.add("open");
   loadCalAccount();
 }
-// from the New agent window: the same pop-up, keeping the choice for the agent about to be created
 function openNaCalDialog() {
   calWizard = true;
-  state.calPick = na.cal?.pick || "";
+  state.calPick = "";
   calMsg(""); $("cdDavErr").textContent = ""; $("cdDavPass").value = "";
   renderCalApp();
   $("calDialog").classList.add("open");
-  if (!state.calAccount?.providers) loadCalAccount(); // which sign-ins the server has keys for
+  if (!state.calAccount?.providers) loadCalAccount().then(() => calWizard && renderCalApp()); // which sign-ins the server has keys for
 }
-const closeCalDialog = () => { $("calDialog").classList.remove("open"); if (calWizard) { calWizard = false; renderNaTools(); renderCalApp(); } };
-$("calToggle").addEventListener("change", () => { renderNotes(); renderCalApp(); markDirty(); if ($("calToggle").checked) openCalDialog(); });
+function closeCalDialog() {
+  $("calDialog").classList.remove("open");
+  if (calWizard) {
+    calWizard = false;
+    if (!na.calAccount?.connected) $("naCal").checked = false; // nothing connected: the switch goes back off
+    renderNaTools();
+  } else if (calJustOn && !state.calAccount?.connected) { // just switched on in Agent studio but nothing connected
+    $("calToggle").checked = false;
+    renderNotes(); markDirty();
+  }
+  calJustOn = false;
+  renderCalApp();
+}
+$("calToggle").addEventListener("change", () => {
+  renderNotes(); renderCalApp(); markDirty();
+  if ($("calToggle").checked) { openCalDialog(); calJustOn = true; }
+});
 $("calAppBtn").addEventListener("click", openCalDialog);
 $("cdApps").addEventListener("click", (e) => {
   const b = e.target.closest(".cd-app");
@@ -2440,14 +2474,12 @@ $("cdApps").addEventListener("click", (e) => {
   state.calPick = b.dataset.app;
   const app = CAL_PROVIDERS[state.calPick]?.app;
   if (!calWizard && app && app !== state.calApp) { state.calApp = app; markDirty(); } // the one-click "add" links follow the provider
+  if (calWizard && app) na.calApp = app;
   $("cdDavErr").textContent = ""; calMsg("");
   renderCalApp();
   (state.calPick && CAL_PROVIDERS[state.calPick].kind === "dav" ? $("cdDavUser") : $("cdOauthBtn")).focus({ preventScroll: true });
 });
-$("cdOauthBtn").addEventListener("click", () => {
-  if (calWizard) { na.cal = { pick: state.calPick, kind: "oauth" }; closeCalDialog(); return; } // signs in right after Create
-  calOauth(state.calPick);
-});
+$("cdOauthBtn").addEventListener("click", () => (calWizard ? naCalOauth(state.calPick) : calOauth(state.calPick)));
 // Google / Microsoft sign-in for the open agent: the browser leaves for the provider and comes back to <this folder>/?cal=…#agents/calendar
 async function calOauth(provider) {
   $("cdOauthBtn").disabled = true;
@@ -2459,32 +2491,63 @@ async function calOauth(provider) {
     location.href = d.url;
   } catch (err) { calMsg("⚠ " + err.message, true); $("cdOauthBtn").disabled = false; }
 }
-$("cdDav").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  if (calWizard) { // kept for the new agent, connected right after Create
-    const url = $("cdDavUrl").value.trim(), username = $("cdDavUser").value.trim(), password = $("cdDavPass").value;
-    if (!url || !username || !password) { $("cdDavErr").textContent = "Fill in the email or user name and the app password" + (CAL_PROVIDERS[state.calPick].url ? "." : ", and the CalDAV address."); return; }
-    na.cal = { pick: state.calPick, kind: "dav", url, username, password };
-    $("cdDavPass").value = "";
-    closeCalDialog();
-    return;
-  }
-  $("cdDavErr").textContent = ""; $("cdDavBtn").disabled = true; $("cdDavBtn").textContent = "Connecting…";
+// New agent window: sign in in a small window (opened right away, before any await, so the browser allows it)
+async function naCalOauth(provider) {
+  const w = window.open("", "tsaCalSignIn", "width=520,height=700");
+  if (!w) return calMsg("⚠ Your browser blocked the sign-in window. Allow pop-ups for this site and click again.", true);
+  try { w.document.title = "Calendar sign-in"; w.document.body.innerHTML = '<p style="font:16px system-ui;padding:24px">Opening sign-in…</p>'; } catch {}
+  $("cdOauthBtn").disabled = true;
   try {
-    const r = await fetch("api/calendar-accounts/caldav", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ label: state.calPick, url: $("cdDavUrl").value.trim(), username: $("cdDavUser").value.trim(), password: $("cdDavPass").value }) });
+    await naEnsureAgent();
+    const r = await fetch(`api/calendar-accounts/oauth/${provider}`, { method: "POST", headers: calHeaders(), body: JSON.stringify({ origin: new URL("./", location.href).href.replace(/\/$/, "") }) });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error);
-    $("cdDavPass").value = ""; state.calAccount = d; state.calPick = "";
-    calMsg(`✅ ${d.name} connected. The agent now checks it before booking.`);
-    renderCalApp(); renderSummary();
+    w.location.href = d.url;
+    calMsg(`Sign in to ${CAL_PROVIDERS[provider].name} in the window that opened. This one updates when you're done.`);
+  } catch (err) { try { w.close(); } catch {} calMsg("⚠ " + err.message, true); }
+  finally { $("cdOauthBtn").disabled = false; }
+}
+// the sign-in window reports back (see the start of app.js); we answer so it closes itself
+const calBc = typeof BroadcastChannel === "function" ? new BroadcastChannel("tsa-cal") : null;
+calBc?.addEventListener("message", async (e) => {
+  if (e.data?.type !== "tsa-cal" || !na.created || e.data.agent !== na.created.id) return;
+  calBc.postMessage({ type: "tsa-cal-ack", agent: e.data.agent });
+  if (e.data.cal === "connected") {
+    na.calAccount = await fetch("api/calendar-accounts", { headers: { "X-Agent-Id": na.created.id } }).then((r) => r.json()).catch(() => null);
+    state.calPick = "";
+    if (na.calAccount?.connected) { $("naCal").checked = true; calMsg(`✅ ${na.calAccount.name} connected. The agent will check it for free time and book into it.`); }
+  } else calMsg("⚠ " + (e.data.msg || "The calendar couldn't be connected."), true);
+  renderCalApp(); renderNaTools();
+});
+const CAL_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+$("cdDav").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("cdDavErr").textContent = "";
+  const url = $("cdDavUrl").value.trim(), username = $("cdDavUser").value.trim(), password = $("cdDavPass").value;
+  if (!username || !password || !url) { $("cdDavErr").textContent = "Fill in the email or user name and the app password" + (CAL_PROVIDERS[state.calPick]?.url ? "." : ", and the CalDAV address."); return; }
+  if (["yahoo", "icloud"].includes(state.calPick) && !CAL_EMAIL.test(username)) { $("cdDavErr").textContent = `Use your full ${CAL_PROVIDERS[state.calPick].name.split(" ")[0]} email address, e.g. name@${state.calPick === "yahoo" ? "yahoo.com" : "icloud.com"}.`; $("cdDavUser").focus(); return; }
+  $("cdDavBtn").disabled = true; $("cdDavBtn").textContent = "Connecting…";
+  try {
+    if (calWizard) await naEnsureAgent();
+    const r = await fetch("api/calendar-accounts/caldav", { method: "POST", headers: calHeaders(), body: JSON.stringify({ label: state.calPick, url, username, password }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    $("cdDavPass").value = ""; state.calPick = "";
+    if (calWizard) { na.calAccount = d; $("naCal").checked = true; renderNaTools(); }
+    else { state.calAccount = d; renderSummary(); }
+    calMsg(`✅ ${d.name} connected. The agent ${calWizard ? "will check" : "now checks"} it before booking.`);
+    renderCalApp();
   } catch (err) { $("cdDavErr").textContent = err.message; }
   finally { $("cdDavBtn").disabled = false; $("cdDavBtn").textContent = "Connect"; }
 });
 $("cdDisconnect").addEventListener("click", async () => {
-  const acc = state.calAccount;
-  const r = await fetch("api/calendar-accounts", { method: "DELETE" });
-  if (r.ok) { state.calAccount = await r.json(); calMsg(`${acc?.name || "The calendar"} is disconnected. Meetings are kept in the app's own calendar.`); renderCalApp(); }
+  const acc = calAcc();
+  const r = await fetch("api/calendar-accounts", { method: "DELETE", headers: calHeaders() });
+  if (!r.ok) return;
+  const d = await r.json();
+  if (calWizard) na.calAccount = d; else state.calAccount = d;
+  calMsg(`${acc?.name || "The calendar"} is disconnected.${calWizard ? "" : " Meetings are kept in the app's own calendar."}`);
+  renderCalApp();
 });
 ["cdClose", "cdDone"].forEach((id) => $(id).addEventListener("click", closeCalDialog));
 $("calDialog").addEventListener("click", (e) => { if (e.target === $("calDialog")) closeCalDialog(); });
@@ -2492,12 +2555,14 @@ $("calDialog").addEventListener("click", (e) => { if (e.target === $("calDialog"
 async function calendarReturn() {
   const q = new URLSearchParams(location.search);
   if (!q.get("cal")) return;
+  await new Promise((r) => setTimeout(r, 400));
+  if (calHandledElsewhere) return; // the New agent window that opened this sign-in took it
   history.replaceState(null, "", location.pathname + location.hash);
   if (q.get("agent") && q.get("agent") !== state.agentId && state.agents.some((a) => a.id === q.get("agent"))) await switchAgent(q.get("agent"));
   location.hash = "agents/calendar";
   openCalDialog();
   if (q.get("cal") === "connected") calMsg(`✅ ${CAL_PROVIDERS[q.get("provider")]?.name || "Calendar"} connected. The agent now checks it for free time and books into it.`);
-  else calMsg("⚠ " + (q.get("msg") || "The calendar couldn't be connected."), true);
+  else { calMsg("⚠ " + (q.get("msg") || "The calendar couldn't be connected."), true); calJustOn = true; }
 }
 $("emgToggle").addEventListener("change", () => { renderRules(); markDirty(); if ($("emgToggle").checked) $("emgType").focus(); });
 
@@ -3082,7 +3147,7 @@ const TOURS = [
       { target: "#naAvPreview", title: "What the agent reads", text: "This is exactly what the agent is told. It only offers times inside it.", next: true },
       { target: "#naNext", title: "Next: Tools", text: "👉 Click **Next →** at the bottom.", done: () => NA_STEPS[na.step] === "tools", warn: () => $("naErr").textContent },
       // 4 · Tools (all optional)
-      { target: "label[for=naCal]", title: "4 · Tools: Calendar", text: "The same tools as Agent studio. Switch on **📅 Calendar** and the **Connect a calendar** window opens: pick Google, Outlook, Yahoo, iCloud or Other. Your choice is kept, and you sign in (or it connects) right after **Create**.", next: true },
+      { target: "label[for=naCal]", title: "4 · Tools: Calendar", text: "The same tools as Agent studio. Switch on **📅 Calendar** and **Connect a calendar** opens: Google / Outlook sign in in a small window, Yahoo / iCloud / Other with an app password. It stays on only when a calendar is connected.", next: true },
       { target: "label[for=naEmg]", title: "Emergency contacts (optional)", text: "Switch it on and the same form as Agent studio appears: **Related to** (Ambulance, Police, Fire…), 📞 phone / 💬 WhatsApp / ✉️ email, the number, the **keywords** (tap suggestions or type your own), then **＋ Save contact**. Saved ones show on the right.", next: true },
       { target: "#naPbs", title: "Playbook (optional)", text: "Pick a saved playbook (a ready script for one job), click **＋ Add** to write a new one, or keep **No playbook** to use the agent's template. Playbooks your other agents already use aren't listed.", next: true },
       { target: "label[for=naNfWa]", title: "Call summaries (optional)", text: "Send the AI summary of every call by 💬 **WhatsApp** and/or ✉️ **email**: switch it on and type the number or address.", next: true },
@@ -3644,7 +3709,7 @@ const na = { type: "personal", step: 0, days: [], rules: [], busy: false, playbo
 
 function openAgentDialog() {
   if (state.inCall) return;
-  Object.assign(na, { type: "personal", step: 0, days: [], rules: [], busy: false, calTouched: false, created: null, playbookId: "", allDay: false, cal: null });
+  Object.assign(na, { type: "personal", step: 0, days: [], rules: [], busy: false, calTouched: false, created: null, early: false, calAccount: null, calApp: "", playbookId: "", allDay: false });
   $("naForm").reset();
   $("naErr").textContent = "";
   // Voice step starts from the agent in use (or the app's defaults): providers, language, voice
@@ -3667,7 +3732,14 @@ function openAgentDialog() {
   $("agentDialog").classList.add("open");
   setTimeout(() => $("naName").focus(), 30);
 }
-function closeAgentDialog() { if (!na.busy) { $("agentDialog").classList.remove("open"); emgUseWizard(false); } }
+function closeAgentDialog() {
+  if (na.busy) return;
+  $("agentDialog").classList.remove("open"); emgUseWizard(false);
+  if (na.early && na.created) { // saved only to connect a calendar, then cancelled: remove it (its calendar link goes with it)
+    fetch(`api/agents/${na.created.id}`, { method: "DELETE" }).catch(() => {});
+    na.created = null; na.early = false; na.calAccount = null;
+  }
+}
 
 // agent type: a dropdown (with its description underneath) to keep the first step short
 function renderAgentTypes() {
@@ -3693,7 +3765,7 @@ function renderNaTemplates() {
   for (const tp of t.templates || []) sel.add(new Option(tp.name, tp.id));
   sel.value = (t.templates || []).find((x) => x.isDefault)?.id || "";
   $("naOwnerLabel").innerHTML = t.needsOwner ? 'Works for <span class="req">*</span>' : "Works for (optional)";
-  if (!na.calTouched) $("naCal").checked = !!t.defaultCalendar; // the type decides until the user flips it
+  if (!na.calTouched) $("naCal").checked = false; // on only once a calendar is connected (same as Agent studio)
   renderNaPreview();
 }
 function renderNaPreview() {
@@ -3837,11 +3909,26 @@ function renderNaDays() {
 }
 
 // calendar
-$("naCal").addEventListener("change", () => {
+$("naCal").addEventListener("change", async () => {
   na.calTouched = true;
-  if ($("naCal").checked) openNaCalDialog(); else na.cal = null; // the same as switching it on in Agent studio
+  if ($("naCal").checked) openNaCalDialog(); // the same as switching it on in Agent studio
+  else if (na.calAccount?.connected && na.created) { // switched off: disconnect it again
+    await fetch("api/calendar-accounts", { method: "DELETE", headers: { "X-Agent-Id": na.created.id } }).catch(() => {});
+    na.calAccount = null;
+  }
   renderNaTools();
 });
+// The profile as typed so far (also what ✨ Create agent saves)
+const naProfile = () => ({ name: $("naName").value.trim(), type: na.type, description: $("naDesc").value.trim(), templateId: $("naTemplate").value,
+  ownerName: $("naOwner").value.trim(), organization: $("naOrg").value.trim(), availability: naPlanText() });
+// A calendar belongs to an agent: connecting one in the New agent window saves the agent first (Cancel deletes it again).
+async function naEnsureAgent() {
+  if (na.created) return na.created;
+  if (!naCheck("profile")) throw new Error("Fill in the Profile step first (the agent's name" + (typeOf(na.type).needsOwner ? " and who it works for" : "") + ").");
+  na.created = await agentRequest("api/agents", "POST", naProfile());
+  na.early = true;
+  return na.created;
+}
 $("naCalBtn").addEventListener("click", openNaCalDialog);
 // On/Off notes and the calendar line, like Agent studio → Tools
 function renderNaTools() {
@@ -3849,8 +3936,8 @@ function renderNaTools() {
   const note = (id, on, text) => { $(id).textContent = on ? text : "Off"; $(id).className = "sec-note" + (on ? " on" : ""); };
   note("naCalNote", cal, "On"); note("naEmgNote", emg, `On · ${na.rules.length}`); note("naNfNote", nf, `On · ${nf}`);
   $("naCalBtn").hidden = !cal;
-  const pv = na.cal && CAL_PROVIDERS[na.cal.pick];
-  $("naCalBtn").textContent = pv ? `✅ ${pv.name} · ${pv.kind === "oauth" ? "sign in" : "connects"} right after Create · change ›` : "Connect a calendar ›";
+  const acc = na.calAccount;
+  $("naCalBtn").textContent = acc?.connected ? `✅ ${acc.name}${acc.account ? " · " + acc.account : ""} · change ›` : "Connect a calendar ›";
 }
 
 // emergency contacts
@@ -3941,7 +4028,7 @@ function renderNaReview() {
     ["Language · voice", `${$("naLang").selectedOptions[0]?.text} · ${voiceText.split(" — ")[0]}`, 1],
     ["Speaking speed", `${naSpeed().toFixed(2)}×`, 1],
     ["Availability", naPlanText() || "Not set (asks the caller)", 2],
-    ["Calendar", !$("naCal").checked ? "Off" : na.cal ? `On · ${CAL_PROVIDERS[na.cal.pick].name} (${na.cal.kind === "oauth" ? "you sign in" : "connects"} right after Create)` : "On · you choose the calendar right after Create", 3],
+    ["Calendar", $("naCal").checked && na.calAccount?.connected ? `On · ${na.calAccount.name}${na.calAccount.account ? " (" + na.calAccount.account + ")" : ""}` : "Off", 3],
     ["Emergency", $("naEmg").checked && na.rules.length ? na.rules.map((r) => `${r.label} (${r.number})`).join(", ") : "Off", 3],
     ["Playbook", state.saved.find((p) => p.id === na.playbookId)?.name || "None (the agent's template)", 3],
     ["Call summaries", [$("naNfWa").checked && "WhatsApp", $("naNfMail").checked && "email"].filter(Boolean).join(" + ") || "Off", 3],
@@ -3979,10 +4066,12 @@ $("naForm").addEventListener("submit", async (e) => {
   try {
     naProgress(15, "Creating the agent…");
     // made already on an earlier try that failed later on: don't make a second one
-    const a = na.created || (na.created = await agentRequest("api/agents", "POST", {
-      name: $("naName").value.trim(), type: na.type, description: $("naDesc").value.trim(), templateId: $("naTemplate").value,
-      ownerName: $("naOwner").value.trim(), organization: $("naOrg").value.trim(), availability: naPlanText(),
-    }));
+    let a;
+    if (na.created && na.early) { // saved already to connect its calendar: save the profile as it is now
+      const { type, ...rest } = naProfile();
+      a = await agentRequest(`api/agents/${na.created.id}`, "PATCH", type !== na.created.type ? { type, ...rest } : rest);
+      a = { ...na.created, ...a };
+    } else a = na.created || (na.created = await agentRequest("api/agents", "POST", naProfile()));
     if (!state.agents.some((x) => x.id === a.id)) state.agents.push(a);
 
     naProgress(40, "Opening it…");
@@ -4001,7 +4090,8 @@ $("naForm").addEventListener("submit", async (e) => {
     av.allDay = !!na.allDay; av.offDates = [];
     $("avHol").checked = $("naHol").checked; fillHolidayCountries($("avHolCountry"), $("naHolCountry").value || defIso());
     renderAvailability();
-    $("calToggle").checked = $("naCal").checked;
+    $("calToggle").checked = $("naCal").checked && !!na.calAccount?.connected;
+    if (na.calApp) state.calApp = na.calApp;
     $("emgToggle").checked = $("naEmg").checked && na.rules.length > 0;
     state.rules = $("naEmg").checked ? structuredClone(na.rules) : [];
     $("nfWa").checked = $("naNfWa").checked; fillCc($("nfWaCc"), $("naNfWaCc").value); $("nfWaTo").value = $("naNfWa").checked ? $("naNfWaTo").value.trim() : "";
@@ -4018,10 +4108,9 @@ $("naForm").addEventListener("submit", async (e) => {
     naProgress(100, `✓ ${a.name} is ready!`, "ok");
     await new Promise((r) => setTimeout(r, 900));
     na.busy = false;
+    na.early = false; // it's kept now (before closing, which would otherwise delete an agent saved early)
     closeAgentDialog();
     location.hash = "call";
-    // the calendar chosen in the New agent window: sign in / connect now (the agent exists); none chosen → the same pop-up as Agent studio
-    if ($("calToggle").checked && allowed("tool.calendar")) { const kept = na.cal; na.cal = null; setTimeout(() => connectNaCalendar(kept), 400); }
   } catch (err) {
     naProgress(100, "⚠ " + err.message, "err");
     $("naErr").textContent = err.message;
@@ -4030,27 +4119,6 @@ $("naForm").addEventListener("submit", async (e) => {
     ["naCreate", "naBack", "naCancel"].forEach((id) => ($(id).disabled = false));
   }
 });
-async function connectNaCalendar(kept) {
-  if (!kept) return openCalDialog();
-  if (kept.kind === "oauth") { // straight to Google / Microsoft, then back to this agent
-    openCalDialog(); state.calPick = kept.pick; renderCalApp(); calMsg(`Opening ${CAL_PROVIDERS[kept.pick].name} sign-in…`);
-    return calOauth(kept.pick);
-  }
-  openCalDialog(); calMsg(`Connecting ${CAL_PROVIDERS[kept.pick].name}…`);
-  try {
-    const r = await fetch("api/calendar-accounts/caldav", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ label: kept.pick, url: kept.url, username: kept.username, password: kept.password }) });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error);
-    state.calAccount = d; state.calPick = "";
-    calMsg(`✅ ${d.name} connected. The agent now checks it before booking.`);
-    renderCalApp(); renderSummary();
-  } catch (err) { // show the form again with what was typed (not the password)
-    state.calPick = kept.pick; renderCalApp();
-    $("cdDavUser").value = kept.username; $("cdDavUrl").value = kept.url;
-    calMsg("⚠ " + err.message, true);
-  }
-}
 $("naClose").addEventListener("click", closeAgentDialog);
 $("naCancel").addEventListener("click", closeAgentDialog);
 $("agentDialog").addEventListener("click", (e) => { if (e.target === $("agentDialog")) closeAgentDialog(); });
