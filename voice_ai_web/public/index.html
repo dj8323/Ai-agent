@@ -1604,16 +1604,7 @@
           <span><b>Emergency contacts</b><br /><span class="sub">For example an ambulance number, a manager or a support email.</span></span>
           <input type="checkbox" id="naEmg" class="switch" />
         </label>
-        <div id="naEmgBox" hidden>
-          <div class="na-fields">
-            <div><label for="naEmgLabel">Name</label><input type="text" id="naEmgLabel" maxlength="40" placeholder="e.g. Ambulance" autocomplete="off" /></div>
-            <div><label for="naEmgType">Contact by</label><select id="naEmgType"><option value="phone">📞 Phone</option><option value="whatsapp">💬 WhatsApp</option><option value="email">✉ Email</option></select></div>
-            <div><label for="naEmgNumber" id="naEmgNumberLabel">Number</label><div class="cc-row"><select id="naEmgCc" aria-label="Country code"></select><input type="text" id="naEmgNumber" maxlength="80" placeholder="e.g. 108" autocomplete="off" /></div></div>
-            <div><label for="naEmgWords">Words that trigger it</label><input type="text" id="naEmgWords" maxlength="200" placeholder="e.g. accident, chest pain" autocomplete="off" /></div>
-          </div>
-          <button type="button" class="btn btn-ghost na-add" id="naEmgAdd">＋ Add contact</button>
-          <div class="na-list" id="naEmgList"></div>
-        </div>
+        <div id="naEmgHost"></div> <!-- the Agent studio emergency editor (#emgAdd) is moved here while this window is open -->
         <h4 class="tool-head">📘 Playbook <button class="btn btn-small" id="naAddPb" type="button">＋ Add</button></h4>
         <p class="lead">A playbook is a ready script for one job (goal, steps, rules). Pick one, or keep the agent's own template. Playbooks another agent already uses aren't shown. You can change or remove it later on the call page or in Agent studio → Tools → Playbook.</p>
         <div class="pb-list na-pbs" id="naPbs"></div>

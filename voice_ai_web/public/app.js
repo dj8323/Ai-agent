@@ -2485,13 +2485,29 @@ function renderNotes() {
   renderSummary();
 }
 
+// The emergency editor (#emgAdd: form + saved list) also serves the New agent window: while it is open the editor is moved
+// into #naEmgHost and works on na.rules (nothing is saved to the open agent); emgUseWizard(false) puts it back.
+let emgWizard = false;
+const emgRules = () => (emgWizard ? na.rules : state.rules);
+const emgOn = () => (emgWizard ? $("naEmg").checked : $("emgToggle").checked);
+const emgChanged = () => { if (!emgWizard) markDirty(); };
+const emgHome = { parent: $("emgAdd").parentNode, next: $("emgAdd").nextSibling };
+function emgUseWizard(on) {
+  if (emgWizard === on) return;
+  emgWizard = on;
+  if (on) $("naEmgHost").appendChild($("emgAdd"));
+  else emgHome.parent.insertBefore($("emgAdd"), emgHome.next);
+  emgMsg(""); resetEmgForm(); renderRules();
+}
+
 function renderRules() {
-  renderNotes();
+  if (emgWizard) { $("emgAdd").hidden = !emgOn(); $("emgCount").textContent = `${emgRules().length}`; }
+  else renderNotes();
   const box = $("emgRules");
   box.innerHTML = "";
-  box.classList.toggle("off", !$("emgToggle").checked);
-  if (!state.rules.length) { box.innerHTML = '<div class="emg-empty">No contacts yet. Saved ones show here.</div>'; return; }
-  state.rules.forEach((r, i) => {
+  box.classList.toggle("off", !emgOn());
+  if (!emgRules().length) { box.innerHTML = '<div class="emg-empty">No contacts yet. Saved ones show here.</div>'; return; }
+  emgRules().forEach((r, i) => {
     const type = ["email", "whatsapp"].includes(r.type) ? r.type : "phone";
     const el = document.createElement("div");
     el.className = "emg-card " + type;
@@ -2502,7 +2518,7 @@ function renderRules() {
     el.querySelector(".ec-name").textContent = r.label;
     el.querySelector(".ec-num").textContent = r.number;
     for (const k of r.keywords) el.querySelector(".ec-kw").appendChild(Object.assign(document.createElement("span"), { textContent: k }));
-    el.querySelector(".ec-del").onclick = () => { state.rules.splice(i, 1); renderRules(); markDirty(); };
+    el.querySelector(".ec-del").onclick = () => { emgRules().splice(i, 1); renderRules(); emgChanged(); };
     // ✎ puts it back into the form on the left; saving with the same name updates it
     el.querySelector(".ec-edit").onclick = () => {
       const known = EMERGENCY_TYPES[r.label] ? r.label : "Other";
@@ -2626,16 +2642,16 @@ $("emgAddBtn").addEventListener("click", () => {
   const number = nv.number;
   if (!emgForm.picked.length) return emgMsg("Pick or type at least one keyword.", "err");
   // Same service again: update its number and add the new keywords instead of making a duplicate.
-  const existing = state.rules.find((r) => r.label.toLowerCase() === label.toLowerCase());
+  const existing = emgRules().find((r) => r.label.toLowerCase() === label.toLowerCase());
   if (existing) {
     existing.number = number;
     existing.type = via;
     existing.keywords = [...new Set([...existing.keywords, ...emgForm.picked])];
   } else {
-    state.rules.push({ label, type: via, number, keywords: [...emgForm.picked] });
+    emgRules().push({ label, type: via, number, keywords: [...emgForm.picked] });
   }
   renderRules();
-  markDirty();
+  emgChanged();
   emgMsg(existing ? `✓ Updated ${label}` : `✓ Added ${label} · ${number}`, "ok");
   setTimeout(() => emgMsg(""), 3000);
   resetEmgForm();
@@ -3034,7 +3050,7 @@ const TOURS = [
       { target: "#naNext", title: "Next: Tools", text: "👉 Click **Next →** at the bottom.", done: () => NA_STEPS[na.step] === "tools", warn: () => $("naErr").textContent },
       // 4 · Tools (all optional)
       { target: "label[for=naCal]", title: "4 · Tools: Calendar", text: "Switch it on and the agent books confirmed meetings. Right after **Create**, the **Connect a calendar** window opens to link Google, Outlook, Yahoo or iCloud.", next: true },
-      { target: "label[for=naEmg]", title: "Emergency contacts (optional)", text: "Switch it on, then pick 📞 phone, 💬 WhatsApp or ✉️ email, the number (or email) and the words that trigger it, and **＋ Add contact**.", next: true },
+      { target: "label[for=naEmg]", title: "Emergency contacts (optional)", text: "Switch it on and the same form as Agent studio appears: **Related to** (Ambulance, Police, Fire…), 📞 phone / 💬 WhatsApp / ✉️ email, the number, the **keywords** (tap suggestions or type your own), then **＋ Save contact**. Saved ones show on the right.", next: true },
       { target: "#naPbs", title: "Playbook (optional)", text: "Pick a saved playbook (a ready script for one job), click **＋ Add** to write a new one, or keep **No playbook** to use the agent's template. Playbooks your other agents already use aren't listed.", next: true },
       { target: "label[for=naNfWa]", title: "Call summaries (optional)", text: "Send the AI summary of every call by 💬 **WhatsApp** and/or ✉️ **email**: switch it on and type the number or address.", next: true },
       { target: "#naNext", title: "Next: Review", text: "👉 Click **Next →** at the bottom.", done: () => NA_STEPS[na.step] === "review", warn: () => $("naErr").textContent },
@@ -3480,12 +3496,13 @@ function openAgentDialog() {
   $("naProgress").className = "na-progress";
   renderAgentTypes();
   renderNaTemplates();
+  emgUseWizard(true); // the Agent studio emergency editor, working on this new agent's list
   renderNaSpeed(); renderNaDays(); renderNaRules(); renderNaPlaybooks();
   naGo(0);
   $("agentDialog").classList.add("open");
   setTimeout(() => $("naName").focus(), 30);
 }
-function closeAgentDialog() { if (!na.busy) $("agentDialog").classList.remove("open"); }
+function closeAgentDialog() { if (!na.busy) { $("agentDialog").classList.remove("open"); emgUseWizard(false); } }
 
 // agent type: a dropdown (with its description underneath) to keep the first step short
 function renderAgentTypes() {
@@ -3658,46 +3675,8 @@ function renderNaDays() {
 $("naCal").addEventListener("change", () => { na.calTouched = true; });
 
 // emergency contacts
-$("naEmg").addEventListener("change", () => { $("naEmgBox").hidden = !$("naEmg").checked; if ($("naEmg").checked) $("naEmgLabel").focus(); });
-function naEmgVia() {
-  const via = $("naEmgType").value, mail = via === "email", wa = via === "whatsapp";
-  $("naEmgNumberLabel").textContent = mail ? "Email" : wa ? "WhatsApp number" : "Number";
-  $("naEmgNumber").placeholder = mail ? "e.g. help@company.com" : wa ? "e.g. 98765 43210" : "e.g. 108";
-  $("naEmgNumber").inputMode = mail ? "email" : "tel";
-  fillEmgCc($("naEmgCc"), via);
-}
-$("naEmgType").addEventListener("change", naEmgVia);
-$("naEmgCc").addEventListener("change", () => fillEmgCc($("naEmgCc"), $("naEmgType").value));
-function naAddRule() {
-  const label = $("naEmgLabel").value.trim(), typed = $("naEmgNumber").value.trim();
-  const keywords = $("naEmgWords").value.split(",").map((w) => w.trim()).filter(Boolean);
-  if (!label && !typed && !keywords.length) return true; // nothing typed
-  if (!label || !typed || !keywords.length) { $("naErr").textContent = "Fill in the name, the number (or email) and at least one word for this contact."; return false; }
-  const nv = emgNumberValue($("naEmgCc"), $("naEmgNumber"), $("naEmgType").value);
-  if (nv.error) { $("naErr").textContent = nv.error; $("naEmgNumber").focus(); return false; }
-  const number = nv.number;
-  na.rules.push({ label, type: $("naEmgType").value, number, keywords });
-  ["naEmgLabel", "naEmgNumber", "naEmgWords"].forEach((id) => ($(id).value = ""));
-  $("naErr").textContent = "";
-  renderNaRules();
-  return true;
-}
-$("naEmgAdd").addEventListener("click", () => { if (naAddRule()) $("naEmgLabel").focus(); });
-function renderNaRules() {
-  const list = $("naEmgList");
-  list.innerHTML = "";
-  na.rules.forEach((r, i) => {
-    const row = document.createElement("div");
-    row.className = "na-item";
-    const t = document.createElement("span");
-    t.textContent = `${r.type === "email" ? "✉" : r.type === "whatsapp" ? "💬" : "📞"} ${r.label} · ${r.number} — when the caller says: ${r.keywords.join(", ")}`;
-    const del = document.createElement("button");
-    del.type = "button"; del.className = "link"; del.textContent = "Remove";
-    del.onclick = () => { na.rules.splice(i, 1); renderNaRules(); };
-    row.append(t, del);
-    list.appendChild(row);
-  });
-}
+$("naEmg").addEventListener("change", () => { renderRules(); if ($("naEmg").checked) $("emgType").focus(); });
+function renderNaRules() { if (emgWizard) renderRules(); }
 
 // call summaries (WhatsApp / email after every call), the same switches as My agents → Tools
 function renderNaNotify() {
@@ -3726,7 +3705,7 @@ function naCheck(step) {
     $("naErr").textContent = "The end time must be after the start time."; $("naTo").focus(); return false;
   }
   if (step === "tools") {
-    if ($("naEmg").checked && !naAddRule()) return false; // a contact still being typed is added (or explained) first
+    if ($("naEmg").checked && !na.rules.length) { $("naErr").textContent = "Emergency contacts: click ＋ Save contact to add one, or switch it off."; $("emgAddBtn").focus(); return false; }
     if ($("naNfWa").checked) {
       const r = fullNumber($("naNfWaCc"), $("naNfWaTo"));
       if (r.error) { $("naErr").textContent = "Call summaries by WhatsApp: " + r.error; $("naNfWaTo").focus(); return false; }
@@ -3751,7 +3730,7 @@ function naGo(n) {
   $("naCreate").hidden = step !== "review";
   $("naErr").textContent = "";
   if (step === "availability") renderNaDays();
-  if (step === "tools") { $("naEmgBox").hidden = !$("naEmg").checked; naEmgVia(); renderNaPlaybooks(); renderNaNotify(); }
+  if (step === "tools") { renderRules(); renderNaPlaybooks(); renderNaNotify(); }
   if (step === "review") renderNaReview();
 }
 $("naNext").addEventListener("click", () => { if (naCheck(NA_STEPS[na.step])) naGo(na.step + 1); });
@@ -3817,6 +3796,7 @@ $("naForm").addEventListener("submit", async (e) => {
   for (const st of NA_STEPS.slice(0, -1)) if (!naCheck(st)) return naGo(NA_STEPS.indexOf(st));
   na.busy = true;
   ["naCreate", "naBack", "naCancel"].forEach((id) => ($(id).disabled = true));
+  emgUseWizard(false);
   try {
     naProgress(15, "Creating the agent…");
     // made already on an earlier try that failed later on: don't make a second one
