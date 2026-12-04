@@ -3306,37 +3306,169 @@ function endTour(silent) {
 const tutEsc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const tutText = (t) => tutEsc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
 
-// The 📚 Tutorials pop-up lists the tours (✓ = finished before).
-// a tour shows only when this account has its features (an admin can switch parts of the app off)
+// 🧭 Guides = a help center (2026-12-04): one card per topic with a few short steps, a search box and group chips.
+// 👁 Show me where opens the right page and briefly highlights the place (no waiting, nothing blocks the page);
+// ▶ Step-by-step tour is still there for anyone who wants it (TOURS above, same ids).
+// HELP: id (= tour id) → groups, meta line, steps (**bold**), show {go: opens the page, target: selector or fn, wrap: highlight
+// the closest such block, note: the line shown beside the highlight}.
+// a topic (and its tour) shows only when this account has its features (an admin can switch parts of the app off)
 const tourAllowed = (t) => (t.needs || []).every(allowed) && (!t.needsAny || t.needsAny.some(allowed));
+const HELP_GROUPS = ["Getting started", "Agent setup", "Calls & chats", "Account"];
+const HELP = {
+  "first-agent": { groups: ["Getting started"], meta: "Profile → Voice & AI → Availability → Tools → Review",
+    steps: ["Click **＋** next to *Agent for this call* (or **＋ New agent** in Agent studio).", "**Profile**: agent type, template, name, works for.",
+      "**Voice & AI**: providers, language, voice, ▶ Play.", "**Availability** and **Tools** are optional.", "**Review**, then **✨ Create agent**."],
+    show: { go: goCall, target: () => (state.agents.length ? "#sumNew" : "#firstAgentBtn"), note: "Click here to create a new agent." } },
+  calendar: { groups: ["Agent setup", "Getting started"], meta: "Google, Outlook, Yahoo, iCloud or other",
+    steps: ["Agent studio → **🧰 Tools**.", "Switch on **📅 Calendar**.", "Pick your calendar, then **Sign in** or paste an **app password**.", "The agent checks free time and books meetings into it."],
+    show: { go: goTab("calendar"), target: "#calToggle", wrap: ".tool-sec", note: "Switch it on, then pick your calendar." } },
+  call: { groups: ["Calls & chats", "Getting started"], meta: "Talk to your agent in the browser",
+    steps: ["Pick the agent in *Agent for this call*.", "Click **Start call** and allow the microphone.", "Talk; it answers after a short pause. Talk over it to interrupt.", "**End call**: the summary shows at the top."],
+    show: { go: goCall, target: "#callBtn", note: "Start (and end) the call here." } },
+  emergency: { groups: ["Agent setup"], meta: "Banner + alert when a caller says a trigger word",
+    steps: ["Agent studio → **🧰 Tools** → switch on **🚨 Emergency contacts**.", "Pick **Related to**, phone / WhatsApp / email and the number.", "Tap keyword suggestions or type your own.", "**＋ Save contact**: it shows on the right."],
+    show: { go: goTab("emergency"), target: "#emgToggle", wrap: ".tool-sec", note: "Switch it on to add contacts." } },
+  voice: { groups: ["Agent setup"], meta: "Who hears, speaks and thinks; language and voice",
+    steps: ["Agent studio → **🧠 Voice & AI**.", "Pick the speech-to-text and text-to-speech providers.", "Pick the language and voice; drag **⏩ Speed**.", "**▶ Play** to hear it. Changes save by themselves."],
+    show: { go: goTab("voice"), target: ".va-grid", note: "Providers here; language, voice and speed below." } },
+  summaries: { groups: ["Calls & chats"], meta: "Every call, chat and WhatsApp message",
+    steps: ["On **💬 Conversations**, find **📚 Call summaries**.", "Click **Show all** and filter by type.", "Click a row: summary, transcript, recording, downloads."],
+    show: { go: goCall, target: ".card.history", note: "All your calls, chats and WhatsApp messages." } },
+  dashboard: { groups: ["Getting started"], meta: "Your start page: totals, charts, agents",
+    steps: ["Open **📊 Insights** in the top menu.", "Pick **7, 30 or 90 days** and one agent or all.", "Hover a chart for numbers; click a recent conversation to open it."],
+    show: { go: goDash, target: "#dbTiles", note: "Totals for the period, with the change against the one before." } },
+  channels: { groups: ["Calls & chats"], meta: "Live chat, voice chat and WhatsApp",
+    steps: ["Under the conversation, pick **📞 Web call**, **💬 Live chat**, **🎤 Voice chat** or **WhatsApp**.", "Live chat: type. Voice chat: **hold** the mic button, let go to send.", "WhatsApp: country code, number, message, **Send**."],
+    show: { go: goCall, target: "#talkModes", note: "Pick how you want to talk." } },
+  persona: { groups: ["Agent setup"], meta: "Job, works for, greeting",
+    steps: ["Agent studio → **👤 Profile**.", "**Agent type** (changing it resets the setup, so it asks first) and **template**.", "**Works for**, **organization**, anything else it should know.", "**First line**: empty = the template's greeting."],
+    show: { go: goTab("profile"), target: "#pType", wrap: ".mini", note: "The agent's job. Everything on this tab saves by itself." } },
+  availability: { groups: ["Agent setup"], meta: "When meetings can be booked",
+    steps: ["Agent studio → **🕒 Availability**.", "**🌐 24×7**, or pick days, hours and the time zone.", "Optional: **public holidays** and **days off**.", "The preview shows exactly what the agent is told."],
+    show: { go: goTab("availability"), target: "#avDays", wrap: ".mini", note: "Pick the days, then the hours below." } },
+  playbook: { groups: ["Agent setup"], meta: "Your own call script",
+    steps: ["Agent studio → **🧰 Tools** → **📘 Playbook** → **＋ Add**.", "Pick a type, then a ready-made script or **Custom**.", "Edit and save; click a playbook to use it for this agent."],
+    show: { go: goTab("playbooks"), target: "#addPbBtn", note: "Write a new playbook here." } },
+  delivery: { groups: ["Agent setup"], meta: "Summary by WhatsApp or email after every call",
+    steps: ["Agent studio → **🧰 Tools** → **📨 Call summaries**.", "Switch on **WhatsApp** and/or **Email**.", "Type the number or address. It always stays in Call summaries too."],
+    show: { go: goTab("summaries"), target: "#toolSummaries", note: "Switch WhatsApp or Email on." } },
+  account: { groups: ["Account"], meta: "Password, sign out, theme",
+    steps: ["Click **your name** at the top right.", "**🔑 Change password** or **↪ Sign out** (admins also open the dashboard).", "**🌙** switches light / dark. Idle for a few minutes = signed out."],
+    show: { go: goCall, target: "#userBtn", note: "Your account menu." } },
+};
+const HELP_ORDER = ["first-agent", "calendar", "call", "emergency", "voice", "summaries", "dashboard", "channels", "persona", "availability", "playbook", "delivery", "account"];
+const helpUi = { q: "", group: "" };
+const helpPlain = (t) => t.replace(/\*\*?/g, "");
+const helpMd = (t) => tutText(t).replace(/\*(.+?)\*/g, "<i>$1</i>");
+
 function showTutorial() {
   const done = toursDone();
   const grid = $("tourGrid");
   grid.innerHTML = "";
-  for (const t of TOURS) {
-    if (!tourAllowed(t)) continue;
-    const el = document.createElement("div");
-    el.className = "tour-tile";
-    el.innerHTML = `<div class="tt-top"><span class="tt-icon" aria-hidden="true">${t.icon}</span><div><b>${tutEsc(t.title)}</b><div class="tt-meta">${t.steps.length} steps · about ${Math.max(1, Math.round(t.steps.length / 3))} min</div></div></div>
-      <p>${tutEsc(t.desc)}</p>${done.includes(t.id) ? '<span class="tt-done">✓ Done</span>' : ""}`;
+  // group chips
+  const chips = $("helpChips");
+  chips.innerHTML = "";
+  for (const g of ["", ...HELP_GROUPS]) {
     const b = document.createElement("button");
-    b.type = "button"; b.className = "btn btn-primary btn-small"; b.textContent = done.includes(t.id) ? "↻ Do it again" : "▶ Start";
-    b.onclick = () => startTour(t.id);
-    el.appendChild(b);
+    b.type = "button"; b.textContent = g || "All"; b.setAttribute("aria-pressed", String(helpUi.group === g));
+    b.onclick = () => { helpUi.group = g; showTutorial(); };
+    chips.appendChild(b);
+  }
+  const q = helpUi.q.trim().toLowerCase();
+  let shown = 0;
+  for (const id of HELP_ORDER) {
+    const t = TOURS.find((x) => x.id === id), h = HELP[id];
+    if (!t || !h || !tourAllowed(t)) continue;
+    if (helpUi.group && !h.groups.includes(helpUi.group)) continue;
+    if (q && ![t.title, h.meta, ...h.steps].some((x) => helpPlain(x).toLowerCase().includes(q))) continue;
+    shown++;
+    const el = document.createElement("div");
+    el.className = "help-card";
+    el.innerHTML = `<div class="hc-top"><span class="hc-ic" aria-hidden="true">${t.icon}</span><div><b>${tutEsc(t.title)}</b><div class="hc-meta">${tutEsc(h.meta)}</div></div>${done.includes(id) ? '<span class="tt-done" title="You did its tour">✓</span>' : ""}</div>
+      <ol>${h.steps.map((x) => `<li>${helpMd(x)}</li>`).join("")}</ol>
+      <div class="hc-act"><button type="button" class="btn btn-primary btn-small" data-show>👁 Show me where</button><button type="button" class="link" data-tour-run>▶ Step-by-step tour</button></div>`;
+    el.querySelector("[data-show]").onclick = () => showMe(id);
+    el.querySelector("[data-tour-run]").onclick = () => startTour(id);
     grid.appendChild(el);
   }
-  if (state.me?.role <= 1) {
+  if (!shown) grid.innerHTML = `<div class="help-empty">Nothing found for “${tutEsc(helpUi.q)}”. Try another word, or pick All.</div>`;
+  if (state.me?.role <= 1 && !q && !helpUi.group) {
     const el = document.createElement("div");
-    el.className = "tour-tile";
-    el.innerHTML = `<div class="tt-top"><span class="tt-icon" aria-hidden="true">👑</span><div><b>Admin dashboard</b><div class="tt-meta">${state.me?.role === 0 ? "for the SuperAdmin" : "for admins"}</div></div></div>
-      <p>${state.me?.role === 0 ? "Everything below, plus 🛡 Admins (create admins, choose what each sees) and 🗄 Server (server settings, restart)." : "The sections opened for you:"} overview with clickable totals, users (edit, access), all agents, calls &amp; usage, templates, settings, sign-ins and activity.</p>`;
+    el.className = "help-card";
+    el.innerHTML = `<div class="hc-top"><span class="hc-ic" aria-hidden="true">👑</span><div><b>Admin dashboard</b><div class="hc-meta">${state.me?.role === 0 ? "for the SuperAdmin" : "for admins"}</div></div></div>
+      <p class="hc-text">${state.me?.role === 0 ? "Everything below, plus 🛡 Admins (create admins, choose what each sees) and 🗄 Server (server settings, restart)." : "The sections opened for you:"} overview with clickable totals, users (edit, access), all agents, calls &amp; usage, templates, settings, sign-ins and activity.</p>`;
     const b = document.createElement("button");
     b.type = "button"; b.className = "btn btn-small"; b.textContent = "Open the dashboard";
     b.onclick = () => (location.href = "admin.html");
-    el.appendChild(b);
+    const act = document.createElement("div"); act.className = "hc-act"; act.appendChild(b);
+    el.appendChild(act);
     grid.appendChild(el);
   }
 }
+$("helpSearch").addEventListener("input", () => { helpUi.q = $("helpSearch").value; showTutorial(); });
+
+// 👁 Show me where: open the page, scroll to the place and outline it for a moment, with one line beside it.
+// It goes away by itself after 3.5 s, or at your first click, key, mouse-wheel or swipe.
+let spot = null;
+function clearSpot() {
+  if (!spot) return;
+  clearTimeout(spot.timer); cancelAnimationFrame(spot.raf);
+  spot.ring.remove(); spot.tag.remove();
+  for (const [ev, fn] of spot.off) removeEventListener(ev, fn, true);
+  spot = null;
+}
+async function showMe(id) {
+  const t = TOURS.find((x) => x.id === id);
+  if (t?.needsAgent && !state.agents.length) id = "first-agent"; // nothing to show yet: create an agent first
+  const h = HELP[id], s = h.show;
+  clearSpot();
+  s.go(); // changing the page closes the Guides window
+  let el = null;
+  for (let i = 0; i < 30 && !el; i++) {
+    await new Promise((r) => setTimeout(r, 80));
+    const sel = typeof s.target === "function" ? s.target() : s.target;
+    const c = document.querySelector(sel);
+    if (c && c.getClientRects().length && c.getBoundingClientRect().width) el = c;
+  }
+  if (!el) return;
+  if (s.wrap) el = el.closest(s.wrap) || el;
+  // the page may still be scrolling there by itself (Agent studio scrolls to a Tools section): wait until it stands still
+  let last = "";
+  for (let i = 0; i < 20; i++) {
+    const r = el.getBoundingClientRect(), now = `${Math.round(r.top)},${Math.round(r.left)}`;
+    if (now === last) break;
+    last = now;
+    await new Promise((res) => setTimeout(res, 70));
+  }
+  const rr = el.getBoundingClientRect();
+  if (rr.top < 0 || rr.bottom > innerHeight) el.scrollIntoView({ block: "center" });
+  const ring = Object.assign(document.createElement("div"), { className: "tour-ring act spot-ring" });
+  const tag = Object.assign(document.createElement("div"), { className: "spot-tag" });
+  tag.setAttribute("role", "status");
+  tag.innerHTML = `<b>👁 ${tutEsc(HELP_TITLE(id))}</b><span>${tutEsc(s.note)}</span>`;
+  document.body.append(ring, tag);
+  const pad = 6;
+  // follow the element every frame, so the outline stays on it even if the page moves a little
+  const place = () => {
+    const r = el.getBoundingClientRect();
+    Object.assign(ring.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
+    const vw = document.documentElement.clientWidth, w = Math.min(320, vw - 24);
+    tag.style.width = w + "px";
+    tag.style.left = `${Math.max(12, Math.min(vw - w - 12, r.left))}px`;
+    const below = r.bottom + pad + 10;
+    tag.style.top = `${below + tag.offsetHeight > innerHeight - 8 ? Math.max(8, r.top - pad - 10 - tag.offsetHeight) : below}px`;
+    if (spot && spot.ring === ring) spot.raf = requestAnimationFrame(place);
+  };
+  const stop = () => clearSpot();
+  spot = { ring, tag, timer: setTimeout(stop, 3500), off: [], raf: 0 };
+  place();
+  setTimeout(() => { // after this click has finished: your next click, key or mouse-wheel ends it
+    if (!spot || spot.ring !== ring) return;
+    for (const ev of ["pointerdown", "keydown", "wheel", "touchmove"]) { addEventListener(ev, stop, true); spot.off.push([ev, stop]); }
+  }, 250);
+}
+const HELP_TITLE = (id) => TOURS.find((x) => x.id === id)?.title || "Here";
+
 $("lrClose").addEventListener("click", () => (location.hash = backPage()));
 $("learnModal").addEventListener("click", (e) => { if (e.target === $("learnModal")) location.hash = backPage(); });
 document.addEventListener("keydown", (e) => {

@@ -250,9 +250,16 @@ The menu at the top right has three buttons: **💬 Conversations** (the main pa
 
 ### 🧭 Guides
 
-**🧭 Guides** are **guided tours**: you do each step yourself on the real page while the tour shows you where. The thing to click or fill in is highlighted, a small card says what to do, and the tour **waits for you**, moving on by itself once you've done it (for steps that only explain, press **Next**). **Back** goes one step back, **Skip tour** stops, and **Show me again** brings back a highlight you've scrolled or clicked away from. When a tour ends, the card suggests the next one.
+**🧭 Guides** is a **help center** (since 4 December 2026). At the top: a **search box** (for example *calendar*, *voice*, *WhatsApp*,
+*password*) and chips **All · Getting started · Agent setup · Calls & chats · Account**. Each topic is a card with 3–5 short numbered steps
+you can read at a glance, and two buttons:
 
-Tours: Create your first agent, Your insights, Make a web call, Live chat / voice chat / WhatsApp, Profile & greeting, Voice & AI, Availability, Calendar, Emergency contacts, Playbooks, Summaries by WhatsApp & email, Call summaries and Your account (which also explains the sign-in code and the automatic sign-out). Each tour shows only when the account can use that part of the app. Open **🧭 Guides** to pick one; tours you've finished get a ✓. A user with no agents gets "Create your first agent" automatically the first time they sign in.
+- **👁 Show me where** closes Guides, opens the right page (for example Agent studio → Tools) and outlines the place with a one-line note.
+  The outline goes away by itself after about 3 seconds, or at your next click, key, mouse-wheel or swipe. Nothing waits for you.
+- **▶ Step-by-step tour** (small link) starts the guided tour of that topic, for anyone who wants to be walked through every click:
+  the thing to click is highlighted, a card says what to do and the tour moves on when you've done it (**Back**, **Skip tour**, **Show me again**).
+
+Topics (each with its tour): Create your first agent, Your insights, Make a web call, Live chat / voice chat / WhatsApp, Profile & greeting, Voice & AI, Availability, Calendar, Emergency contacts, Playbooks, Summaries by WhatsApp & email, Call summaries and Your account (which also explains the sign-in code and the automatic sign-out). Each tour shows only when the account can use that part of the app. Tours you've finished get a ✓ on their card. A user with no agents gets "Create your first agent" automatically the first time they sign in.
 
 ### The main page (💬 Conversations)
 

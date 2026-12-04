@@ -394,7 +394,13 @@ voice_ai_web/          ── frontend team ──
   → the full recording is transcribed; a failure → one retry; still nothing → live captions with a "⚠ not double-checked" chip. `/api/transcribe`
   hint adds `VoiceController.vocabulary()` (agent/owner/org names, booking words, spoken emails). Tested: OpenAI + English (India) is the most
   accurate for Indian callers; "Browser captions only" is never corrected. The agent replies after `conversation.responseDelayMs` of silence.
-- **🧭 Guides = guided tours** (`#learn` opens the launcher pop-up `#learnModal` / `#tourGrid`): the `TOURS` array in
+- **🧭 Guides = help center (2026-12-04, owner's choice after trying ⓘ hints instead; that was rolled back):** `#learn` → `showTutorial()`
+  renders `HELP` cards (same ids as TOURS; `HELP_ORDER`, `HELP_GROUPS` chips `#helpChips`, search `#helpSearch`, `helpUi`): title + meta +
+  3–5 steps (**bold**, *italic*) + 👁 **Show me where** → `showMe(id)`: `show.go()` (goTab/goCall/goDash, closes Guides), waits for the
+  target to be visible and to stop moving, outlines it (`.tour-ring.spot-ring`, follows it every frame) with `.spot-tag` (`show.note`),
+  gone after 3.5 s or the next pointerdown/key/wheel/touchmove (`clearSpot`). ▶ Step-by-step tour → `startTour(id)` (kept). A new topic
+  needs a TOURS entry and a HELP entry. Phones: header/topnav may scroll sideways instead of widening the page (≤700px).
+- **Guided tours** (▶ from a Guides card; `TOURS` array in
   app.js; each step has `target` (selector/array/fn), `title`, `text`, and `done()` (auto-advance when the user did it) or
   Next; also `ready`, `clickIn`, `before` (goTab/goCall), `warn`. Engine: `startTour` → `tourGo` → `tourTick` (200 ms:
   ring `.tour-ring` + card `.tour-card` placement, "Show me again") → `finishTour` (done ids in localStorage

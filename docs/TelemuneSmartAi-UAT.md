@@ -198,7 +198,7 @@ Run after `node uat/run-uat.mjs --keep`, signed in as the tester user and then t
 | UI-15 | Agent studio | Open each tab | Profile, Voice & AI, Availability, Tools all open | ✅ PASS |
 | UI-16 | Agent studio | Close with ✕ | Goes back to the page you came from | ✅ PASS |
 | UI-17 | New agent | ＋ New agent | Wizard steps Profile → Voice & AI → Availability → Tools → Review | ✅ PASS |
-| UI-18 | Guides | Open 🧭 Guides, start "Your insights" | 13 tours listed; the tour starts at step 1 of 7 | ✅ PASS |
+| UI-18 | Guides help center | Open 🧭 Guides; search "whatsapp"; chip Account; 👁 Show me where on Calendar; ▶ Step-by-step tour on Your insights | 13 topic cards; search and chips filter; Show me opens Agent studio → Tools and outlines 📅 Calendar for ~3 s; the tour starts at step 1 | ✅ PASS (2026-12-04) |
 | UI-19 | Theme | Light/dark button | Every page follows; charts stay readable | ✅ PASS |
 | UI-20 | Phone | Width 375 px | Cards stack in one column; no broken screens (see known issue K-1) | ✅ PASS |
 | UI-21 | Admin | Sign in as admin | Lands on the admin dashboard | ✅ PASS |
