@@ -173,7 +173,7 @@ Everyone must sign in, and each person sees only their own agents and calls; onl
 1. On the login page, open the **Create account** tab.
 2. Enter full name, a username (suggested from the name; 3–32 letters, numbers, dot, dash or underscore), an optional email, the **mobile number**
    (country code from the list, `country_code_default` = +91 picked first; the number must have the country's length, e.g. 10 digits for India) and a password of at least 6 characters, twice.
-3. With a code channel on, the code step follows (it also confirms the number). The new account is a **User** and is then signed in. It starts with **no agents**: the main page shows a **＋ Create my first agent** button.
+3. With a code channel on, the code step follows (it also confirms the number). The new account is a **User** and is then signed in. It starts with **no agents**: the "Create your first agent" **guided tour** starts by itself, and the main page shows a **＋ Create my first agent** button.
 
 The admin can turn self sign-up off in **Admin dashboard → App settings**; the tab then disappears. At most 5 accounts can be created per computer per hour.
 
@@ -227,7 +227,7 @@ Safety rules travel with the types: the hospital agent never diagnoses and sends
     3. **Availability** (optional): days, hours and time zone when the person can take meetings.
     4. **Tools** (all optional), the same as Agent studio → Tools: **📅 Calendar** on/off (switched on: the **Connect a calendar** window opens right after the agent is created, the same one as in Agent studio) · **🚨 Emergency contacts** (the same form as Agent studio: Related to, 📞 phone / 💬 WhatsApp / ✉️ email, the number or email, keyword suggestions or your own words, **＋ Save contact**, saved contacts on the right) · **📘 Playbook** (one of your saved playbooks, **＋ Add** to write a new one for this agent, or none; playbooks your other agents use aren't listed) · **📨 Call summaries** by WhatsApp and/or email.
     5. **Review**: everything in one list, each with **Edit**. **✨ Create agent** then makes the agent with a progress bar (creating → opening → saving the settings → preparing its greeting → ready) and takes you to the call page with it selected.
-   Every field has a small **ⓘ**: hover or tap it for a one-line explanation. Each step also shows one 💡 tip at the top. The steps are the same as the Agent studio tabs.
+   🧭 Guides → **Create your first agent** walks through all five steps. The steps are the same as the Agent studio tabs.
 3. Switching loads that agent's settings everywhere. Switching is locked during a call.
 4. In Agent studio, **☆ Default** makes the agent open first next time and **🗑** deletes it (its past calls stay in Call summaries).
 5. To change what an agent is, pick a new **Agent type** in **Agent studio → 👤 Profile**. A new type is a new job, so a dialog first shows what will be reset and asks for approval; **Cancel** changes nothing. After **Change type and reset**, the database is updated in one step: template, greeting and description go to the new type's defaults; works for, organization and availability are cleared; the playbook is removed; the calendar and emergency settings go back to the defaults. Name, language, voice, AI models and past calls are kept. If the new type works for a person, fill in **Works for**.
@@ -246,15 +246,13 @@ The app remembers the last agent each user had open. A new account starts with n
 
 ## Main page and the Agent studio menu
 
-The menu at the top right has three buttons: **💬 Conversations** (the main page), **📊 Insights**, and **🤖 Agent studio**, which opens a pop-up window over the call page to create and edit agents.
+The menu at the top right has three buttons: **💬 Conversations** (the main page), **🤖 Agent studio**, which opens a pop-up window over the call page to create and edit agents, and **🧭 Guides**.
 
-### ⓘ Help on the page
+### 🧭 Guides
 
-There are no guided tours (removed 4 December 2026: they felt slow). Help sits where it is needed instead: every field in the
-**New agent** window and in **Agent studio** (Profile, Voice & AI, Availability, Tools, the emergency contact form) has a small
-**ⓘ** beside its name. Hover it with the mouse, tab to it, or tap it on a phone, and one line explains the field; it closes when you
-move away, tap elsewhere or press Escape. Tapping an ⓘ on a switch never flips the switch. Each New agent step also shows one 💡 tip.
-New accounts see a **＋ Create my first agent** button; nothing starts by itself.
+**🧭 Guides** are **guided tours**: you do each step yourself on the real page while the tour shows you where. The thing to click or fill in is highlighted, a small card says what to do, and the tour **waits for you**, moving on by itself once you've done it (for steps that only explain, press **Next**). **Back** goes one step back, **Skip tour** stops, and **Show me again** brings back a highlight you've scrolled or clicked away from. When a tour ends, the card suggests the next one.
+
+Tours: Create your first agent, Your insights, Make a web call, Live chat / voice chat / WhatsApp, Profile & greeting, Voice & AI, Availability, Calendar, Emergency contacts, Playbooks, Summaries by WhatsApp & email, Call summaries and Your account (which also explains the sign-in code and the automatic sign-out). Each tour shows only when the account can use that part of the app. Open **🧭 Guides** to pick one; tours you've finished get a ✓. A user with no agents gets "Create your first agent" automatically the first time they sign in.
 
 ### The main page (💬 Conversations)
 
@@ -414,7 +412,7 @@ The **📊 Insights** is the first page after you sign in (users with at least o
 - **Your agents:** conversations, trend, average reply, meetings and the last conversation for each agent.
 - **Upcoming meetings**, **messages for you** (urgent ones marked) and **recent conversations** (click one to open its summary).
 
-An admin can switch the Dashboard off for a user in ✏️ Edit → access (📊 Insights); the user then starts on 💬 Conversations.
+An admin can switch the Dashboard off for a user in ✏️ Edit → access (📊 Insights); the user then starts on 💬 Conversations. The guide "Your insights" walks through the page.
 
 ## 📅 Connected calendar
 

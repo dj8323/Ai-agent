@@ -84,7 +84,8 @@ at `/` or under e.g. `https://tryai.telemune.com/smart-ai/` with no edits when t
   create/delete and WhatsApp. Web: `applyAccess()` → `body.no-<feature>` classes; `isStaff` (role ≤ 1) in server.js.
   `permissions.agentTypes` / `playbookTypes` (lists; absent = all, clipped to the giver's own); a user made by an admin never gets more than that admin, even with no list saved (`AuthService.withCreatorLimits` in `userForToken`, `clipTo` in `listUsers`): `AuthService.filterTypes` on
   /api/agents, /api/templates, /api/playbooks; creating/changing to another type → 403. Activity log: `/api/admin/logs?kind=user|admin|auth&user=`
-  (`LogService.listActivity`); the dashboard opens on 👤 User activity.
+  (`LogService.listActivity`); the dashboard opens on 👤 User activity. Tutorials: `TOURS` items take `needs` / `needsAny`
+  (features) and steps `feature`; `tourAllowed()` hides what an account can't use.
 
 - **Real passwords are kept (owner's decision, 2026-12-03):** `users.password` holds each user's actual password, readable in MySQL
   and the 🗃 Database console; `password_hash` (scrypt) is kept in step. Sign-in checks `password` when set (`AuthService.checkUser`),
@@ -107,7 +108,7 @@ at `/` or under e.g. `https://tryai.telemune.com/smart-ai/` with no edits when t
   Pages pick `country_code_default` first (`defIso()` in app.js). UAT finishes code steps with `test_otp_pass` (Session `raw` skips it).
 - **Self sign-up**: "Create account" tab (now with mobile number) → POST `/api/signup` → role 2 (then the code step when OTP is on), signed in. **New accounts start with no agents**
   (also admin-created users and the first admin): `AgentService.resolve()` returns null, the page shows the empty
-  state (`body.no-agents`) with ＋ Create my first agent (nothing opens by itself). Shown only while `app_config.auth.allowSignup` is true. 5 sign-ups per IP per hour (counted from activity_logs).
+  state (`body.no-agents`) and opens `#learn/first-agent`. Shown only while `app_config.auth.allowSignup` is true. 5 sign-ups per IP per hour (counted from activity_logs).
 - Roles: **1 = admin** (`/admin.html`: every user, agents, calls, recordings, activity log, sign-ins, app settings,
   agent types & templates) and **2 = user** (own agents and data).
 - Default account when `users` is empty: **admin / admin@123** (must change it).
@@ -221,7 +222,6 @@ voice_ai_web/          ── frontend team ──
   public/dashboard.js  📊 Insights page (tiles, charts, agents table, lists) from GET /api/dashboard.
   public/app.js        Menu/tab routing, agent picker + summary, persona/availability/emergency editors, call flow,
                        speech in/out, tag parsing, messages, calendar, playbooks, call summaries.
-  public/hints.js      ⓘ field hints (HINTS list, hover / focus / tap); the only in-app help since the tours were removed.
   public/agent-face.js The cartoon agent on the call card: female or male by voice; states, 20 emotions, lip-sync.
   public/themes.js     Site themes (2026-11-20), in <head> of all three pages: 8 themes (violet = the original, ocean,
                        sunset, emerald, gold, corporate, neon, rose), each light+dark colours, a background `motion` and a card
@@ -394,21 +394,23 @@ voice_ai_web/          ── frontend team ──
   → the full recording is transcribed; a failure → one retry; still nothing → live captions with a "⚠ not double-checked" chip. `/api/transcribe`
   hint adds `VoiceController.vocabulary()` (agent/owner/org names, booking words, spoken emails). Tested: OpenAI + English (India) is the most
   accurate for Indian callers; "Browser captions only" is never corrected. The agent replies after `conversation.responseDelayMs` of silence.
-- **Help = ⓘ hints, no tours (owner's choice, 2026-12-04; the guided tours, 🧭 Guides menu, `#learn` and `TOURS` were removed: "irritating").**
-  `voice_ai_web/public/hints.js` (loaded last on index.html): `HINTS` = [field selector, one-line text]; `anchorFor()` puts a `.hint-i` ⓘ
-  button on the field's label (`label[for]` → its `.ts-title`/`.nf-name`/`b`, else the `.mini`/`.speed-bar` caption span, the `.va-card`
-  heading, or the `h4` of a button); one shared `.hint-pop` shows on hover (pointer devices), focus or tap, closes on leave/blur/outside
-  tap/Escape/scroll; clicks on ⓘ are stopped so a switch label never toggles; a MutationObserver re-adds ⓘ when the app rewrites a label
-  (`#pOwnerLabel`, `#naOwnerLabel`, `#emgNumberLabel`). Each New agent step has one `.na-tip` 💡 line. Covered: New agent (all steps),
-  Agent studio Profile / Voice & AI / Availability / Tools and the emergency form. A new field → add its line to `HINTS`. Old `#learn` links → start view.
+- **🧭 Guides = guided tours** (`#learn` opens the launcher pop-up `#learnModal` / `#tourGrid`): the `TOURS` array in
+  app.js; each step has `target` (selector/array/fn), `title`, `text`, and `done()` (auto-advance when the user did it) or
+  Next; also `ready`, `clickIn`, `before` (goTab/goCall), `warn`. Engine: `startTour` → `tourGo` → `tourTick` (200 ms:
+  ring `.tour-ring` + card `.tour-card` placement, "Show me again") → `finishTour` (done ids in localStorage
+  `tsa-tours-<userId>`, offers the next tour). Users with no agents get `startTour("first-agent")` on load. first-agent has one step per wizard control (profile, Voice & AI: STT, TTS, language, voice, speed, ▶ Play; availability; tools) and ends each wizard page with a step on `#naNext` (`done` = the wizard moved on), because a step with only `done` shows no Next button (2026-12-04). Keep the
+  tours in step when element ids or flows change. 13 tours: first-agent, dashboard, call, channels, persona, voice, availability,
+  calendar (pick → connect → how it books), emergency, playbook, delivery, summaries, account (+ sign-in code / idle sign-out from
+  `state.signIn` = /api/config.signIn). Last checked 2026-12-03: every target selector exists (check: extract the `#id`/`.class`/`for=`
+  parts of each target from TOURS and grep index.html + app.js).
 - **📊 Insights** (2026-11-20, `#dashboard`, `voice_ai_web/public/dashboard.js`, `#dashView` / `.db-*` CSS in index.html): the
   start page after sign-in (no hash → `startView()`: dashboard if `allowed("dashboard")` and the user has agents, else call).
   One request: GET `/api/dashboard?days=7|30|90&agent=all|<id>&tz=<min>` (`api/DashboardController`): totals + previous
   period, daily per channel (+ seconds, tokens, avg reply), weekday×hour heat (browser time zone), top intents (from
   `calls.stats.intents`), how conversations ended, agents (spark, avg reply, meetings, last), upcoming events, messages,
   recent calls. Charts are plain SVG with hover tooltips; channel colours `--ch-call/-chat/-voice/-wa`. Feature
-  `dashboard` in APP_FEATURES (admins can switch it off → `body.no-dashboard`). ✕ on Agent studio returns to
-  `backPage()` (the last of dashboard/call).
+  `dashboard` in APP_FEATURES (admins can switch it off → `body.no-dashboard`). ✕ on Agent studio / Tutorials returns to
+  `backPage()` (the last of dashboard/call). Tour "dashboard".
 - Top menu buttons (`.topnav`): **💬 Conversations** (`#call`), **🤖 Agent studio** (`#agents/<tab>`, hash routing,
   `route()` in app.js). Agent studio (`#manageView`) is a pop-up window (`#agentsModal`) over the call page; ✕, Escape or a
   click outside closes it (back to `#call`). Dialogs opened from it (New agent, type change, playbook) sit on top.
@@ -426,7 +428,7 @@ voice_ai_web/          ── frontend team ──
   (+ `#naTypeDesc`) (`naGo(n)`, `naCheck(step)`, step list `#naSteps` + bar `#naFill`, review `#naReview` with Edit links).
   Create: POST `/api/agents` (profile; `na.created` stops a duplicate on retry) → `switchAgent()` → copy the wizard's
   voice/speed/availability/calendar/emergency into the Agent studio controls → `autoSave()` → `prepareGreeting()`, with the
-  progress bar `#naProgress`; then `#call`. Keep it in step with the Agent studio tabs (and `HINTS` in hints.js).
+  progress bar `#naProgress`; then `#call`. Tour "first-agent" walks every step. Keep it in step with the Agent studio tabs.
 - Agent studio = agent list (`#agentChips`, ＋ New agent) + the setup card with tabs: Profile (agent type `#pType` →
   approval dialog `#typeDialog` → PATCH `/api/agents/:id {type}`, which resets template, greeting, description,
   playbook, works for, organization, availability, calendar and emergency to defaults in one transaction (keeps name,
@@ -464,8 +466,8 @@ New tunables: `defaults.json` (+ `publicConfig()` in AppConfigService if the bro
 
 ## Menu names (2026-11-20)
 
-Shown names ≠ hash routes: 📊 Insights = `#dashboard`, 💬 Conversations = `#call`, 🤖 Agent studio = `#agents/<tab>`.
-Admin menu: 📈 Usage = `#usage`, 🧩 Agent types = `#templates`, 📜 Activity log = `#activity`.
+Shown names ≠ hash routes: 📊 Insights = `#dashboard`, 💬 Conversations = `#call`, 🤖 Agent studio = `#agents/<tab>`,
+🧭 Guides = `#learn`. Admin menu: 📈 Usage = `#usage`, 🧩 Agent types = `#templates`, 📜 Activity log = `#activity`.
 
 ## Conventions & preferences (from the project owner)
 
