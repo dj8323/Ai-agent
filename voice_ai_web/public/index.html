@@ -717,8 +717,6 @@
   .speed-bar input[type=range] { flex: 1; margin: 0; accent-color: var(--c1); min-width: 80px; }
   .speed-bar output { font-weight: 700; color: var(--text); min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
   body:not(.is-admin) .admin-only { display: none !important; }
-  .na-tools .tool-head { margin: 18px 0 8px; }
-  .na-tools .tool-head:first-of-type { margin-top: 6px; }
   .speed-picks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .speed-picks button { padding: 9px 6px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
   .speed-picks button[aria-pressed="true"] { background: var(--grad); color: #fff; border-color: transparent; }
@@ -782,13 +780,13 @@
   .tool-switch .ts-title { font-weight: 700; font-size: 14.5px; display: inline-flex; align-items: center; gap: 8px; }
   .cal-app-link { margin-top: 6px; font-size: 13px; }
   .pb-sub { font-weight: 400; font-size: 12px; }
-  #toolPlaybooks .pb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
-  #toolPlaybooks .pb-item { transition: transform .18s ease, border-color .2s ease, box-shadow .2s ease; animation: rise-in .3s ease-out both; }
-  #toolPlaybooks .pb-item:hover { transform: translateY(-2px); border-color: var(--c1); }
-  #toolPlaybooks .pb-item.selected { border-color: var(--c1); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c1) 25%, transparent); }
-  #toolPlaybooks .pb-item.selected .pb-icon::after { content: "✓"; position: absolute; right: -6px; bottom: -6px; width: 16px; height: 16px; border-radius: 50%;
+  :is(#toolPlaybooks, .na-tool-pb) .pb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+  :is(#toolPlaybooks, .na-tool-pb) .pb-item { transition: transform .18s ease, border-color .2s ease, box-shadow .2s ease; animation: rise-in .3s ease-out both; }
+  :is(#toolPlaybooks, .na-tool-pb) .pb-item:hover { transform: translateY(-2px); border-color: var(--c1); }
+  :is(#toolPlaybooks, .na-tool-pb) .pb-item.selected { border-color: var(--c1); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c1) 25%, transparent); }
+  :is(#toolPlaybooks, .na-tool-pb) .pb-item.selected .pb-icon::after { content: "✓"; position: absolute; right: -6px; bottom: -6px; width: 16px; height: 16px; border-radius: 50%;
     background: var(--grad); color: #fff; font-size: 10px; display: grid; place-items: center; }
-  #toolPlaybooks .pb-icon { position: relative; }
+  :is(#toolPlaybooks, .na-tool-pb) .pb-icon { position: relative; }
 
   /* emergency: form on the left, saved contacts on the right */
   .emg-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; margin-top: 10px; animation: slide-down .3s ease-out; }
@@ -838,8 +836,8 @@
   .nf-card.soon:hover { transform: none; }
   @keyframes nf-glow { 0%, 100% { filter: hue-rotate(0deg); } 50% { filter: hue-rotate(25deg); } }
   @keyframes nf-bob { 0%, 100% { transform: scale(1.08) rotate(-6deg); } 50% { transform: scale(1.12) rotate(4deg); } }
-  #toolSummaries .nf-to:not([hidden]) { animation: slide-down .3s ease-out; margin-bottom: 8px; }
-  #toolSummaries .cc-row select, #waCc { flex: 0 0 110px; max-width: 110px; }
+  :is(#toolSummaries, .na-tool-nf) .nf-to:not([hidden]) { animation: slide-down .3s ease-out; margin-bottom: 8px; }
+  :is(#toolSummaries, .na-tool-nf) .cc-row select, #waCc { flex: 0 0 110px; max-width: 110px; }
 
   /* calendar pop-up */
   .cd-dialog { max-width: 560px; }
@@ -881,7 +879,7 @@
   @keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @keyframes card-in { from { opacity: 0; transform: translateX(14px) scale(.97); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) {
-    .va-card, .nf-card, .nf-card::before, .nf-card .nf-ico, .emg-card, .emg-grid, .cd-app, #toolPlaybooks .pb-item, .av-hol-country { animation: none !important; transition: none !important; }
+    .va-card, .nf-card, .nf-card::before, .nf-card .nf-ico, .emg-card, .emg-grid, .cd-app, :is(#toolPlaybooks, .na-tool-pb) .pb-item, .av-hol-country { animation: none !important; transition: none !important; }
   }
 
 
@@ -988,6 +986,7 @@
   body.no-tab-profile .tabs [data-tab="profile"], body.no-tab-voice .tabs [data-tab="voice"],
   body.no-tab-availability .tabs [data-tab="availability"], body.no-tab-tools .tabs [data-tab="tools"],
   body.no-tool-calendar #toolCalendar, body.no-tool-emergency #toolEmergency, body.no-tool-playbook #toolPlaybooks, body.no-tool-summaries #toolSummaries,
+  body.no-tool-calendar .na-tool-cal, body.no-tool-emergency .na-tool-emg, body.no-tool-playbook .na-tool-pb, body.no-tool-summaries .na-tool-nf,
   body.no-history .card.history,
   body.no-agents-create #sumNew, body.no-agents-create #mgNew, body.no-agents-create #firstAgentBtn,
   body.no-agents-delete #agentDelete { display: none !important; }
@@ -1623,29 +1622,53 @@
 
       <section class="na-step na-tools" data-step="tools" hidden>
         <p class="lead">The same tools as Agent studio → Tools. All optional: you can change them any time.</p>
-        <h4 class="tool-head">📅 Calendar</h4>
-        <p class="lead">Let the agent book confirmed meetings, bookings and reminders into its calendar.</p>
-        <label class="switch-row" for="naCal">
-          <span><b>Book into the calendar</b><br /><span class="sub">Right after Create, the Connect a calendar window opens: Google, Outlook, Yahoo, iCloud or other.</span></span>
-          <input type="checkbox" id="naCal" class="switch" />
-        </label>
-        <h4 class="tool-head">🚨 Emergency contacts</h4>
-        <p class="lead">If a caller mentions an emergency word, the page shows a banner to call or email this contact, and the agent points them there. Optional.</p>
-        <label class="switch-row" for="naEmg">
-          <span><b>Emergency contacts</b><br /><span class="sub">For example an ambulance number, a manager or a support email.</span></span>
-          <input type="checkbox" id="naEmg" class="switch" />
-        </label>
-        <div id="naEmgHost"></div> <!-- the Agent studio emergency editor (#emgAdd) is moved here while this window is open -->
-        <h4 class="tool-head">📘 Playbook <button class="btn btn-small" id="naAddPb" type="button">＋ Add</button></h4>
-        <p class="lead">A playbook is a ready script for one job (goal, steps, rules). Pick one, or keep the agent's own template. Playbooks another agent already uses aren't shown. You can change or remove it later on the call page or in Agent studio → Tools → Playbook.</p>
-        <div class="pb-list na-pbs" id="naPbs"></div>
-        <p class="hint-line" id="naPbHint"></p>
-        <h4 class="tool-head">📨 Call summaries</h4>
-        <p class="lead">After every call, send its AI summary to:</p>
-        <label class="switch-row" for="naNfWa"><span><b>💬 WhatsApp</b> <span class="sub" id="naNfWaState"></span></span><input type="checkbox" id="naNfWa" class="switch" /></label>
-        <div class="cc-row nf-to" id="naNfWaRow" hidden><select id="naNfWaCc" aria-label="Country code"></select><input type="tel" id="naNfWaTo" maxlength="15" placeholder="WhatsApp mobile number" aria-label="WhatsApp mobile number" /></div>
-        <label class="switch-row" for="naNfMail"><span><b>✉️ Email</b> <span class="sub" id="naNfMailState"></span></span><input type="checkbox" id="naNfMail" class="switch" /></label>
-        <input type="text" id="naNfMailTo" class="nf-to" maxlength="200" inputmode="email" placeholder="Email address (several: separate with commas)" hidden />
+        <div class="tools-panel na-tools-panel">
+        <section class="tool-sec na-tool-cal">
+          <label class="switch-row tool-switch" for="naCal">
+            <span class="ts-title">📅 Calendar <span class="sec-note" id="naCalNote"></span></span>
+            <input type="checkbox" id="naCal" class="switch" />
+          </label>
+          <button class="link cal-app-link" id="naCalBtn" type="button" hidden></button>
+        </section>
+
+        <section class="tool-sec na-tool-emg">
+          <label class="switch-row tool-switch" for="naEmg">
+            <span class="ts-title">🚨 Emergency contacts <span class="sec-note" id="naEmgNote"></span></span>
+            <input type="checkbox" id="naEmg" class="switch" />
+          </label>
+          <div id="naEmgHost"></div> <!-- the Agent studio emergency editor (#emgAdd) is moved here while this window is open -->
+        </section>
+
+        <section class="tool-sec na-tool-pb">
+          <h4 class="tool-head">📘 Playbook <span class="sub pb-sub">your own call script, used instead of the template</span><button class="btn btn-small" id="naAddPb" type="button">＋ Add</button></h4>
+          <div class="pb-list na-pbs" id="naPbs"></div>
+          <p class="hint-line" id="naPbHint"></p>
+        </section>
+
+        <section class="tool-sec na-tool-nf">
+          <h4 class="tool-head">📨 Call summaries <span class="sub pb-sub">sent after every call</span><span class="sec-note" id="naNfNote"></span></h4>
+          <div class="nf-grid">
+            <label class="nf-card wa" for="naNfWa">
+              <span class="nf-ico"><svg viewBox="0 0 24 24"><path d="M12.05 21.78h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.83 9.83 0 0 1 2.89 6.99c0 5.45-4.44 9.88-9.88 9.88zm8.41-18.3A11.82 11.82 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.68 1.45h.01c6.55 0 11.89-5.34 11.89-11.89 0-3.18-1.24-6.17-3.48-8.41z"/></svg></span>
+              <span class="nf-name">WhatsApp<span class="sub" id="naNfWaState"></span></span>
+              <input type="checkbox" id="naNfWa" class="switch" />
+            </label>
+            <label class="nf-card mail" for="naNfMail">
+              <span class="nf-ico">✉️</span>
+              <span class="nf-name">Email<span class="sub" id="naNfMailState"></span></span>
+              <input type="checkbox" id="naNfMail" class="switch" />
+            </label>
+            <label class="nf-card sms soon" for="naNfSms">
+              <span class="nf-ico">⚡</span>
+              <span class="nf-name">Flash SMS<span class="sub">coming later</span></span>
+              <input type="checkbox" id="naNfSms" class="switch" disabled />
+            </label>
+          </div>
+          <div class="cc-row nf-to" id="naNfWaRow" hidden><select id="naNfWaCc" aria-label="Country code"></select><input type="tel" id="naNfWaTo" maxlength="15" placeholder="WhatsApp mobile number" aria-label="WhatsApp mobile number" /></div>
+          <input type="text" id="naNfMailTo" class="nf-to" maxlength="200" inputmode="email" placeholder="Email address (several: separate with commas)" hidden />
+          <p class="hint-line">The summary always stays in Call summaries too.</p>
+        </section>
+        </div>
       </section>
 
       <section class="na-step" data-step="review" hidden>
