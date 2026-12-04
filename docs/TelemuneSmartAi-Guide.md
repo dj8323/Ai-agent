@@ -257,7 +257,7 @@ you can read at a glance, and two buttons:
 - **👁 Show me where** closes Guides, opens the right page (for example Agent studio → Tools) and outlines the place with a one-line note.
   The outline goes away by itself after about 3 seconds, or at your next click, key, mouse-wheel or swipe. Nothing waits for you.
 - **▶ Step-by-step tour** (small link) starts the guided tour of that topic, for anyone who wants to be walked through every click:
-  the thing to click is highlighted, a card says what to do and the tour moves on when you've done it (**Back**, **Skip tour**, **Show me again**).
+  the thing to click is highlighted, a card says what to do and the tour moves on when you've done it (**Back**, **Skip tour**, **Show me again**). If the card covers what you need, **drag it** anywhere by its ⠿ top line (mouse or finger); it stays there for the rest of the tour, and a double-click on that line puts it back next to the highlight.
 
 Topics (each with its tour): Create your first agent, Your insights, Make a web call, Live chat / voice chat / WhatsApp, Profile & greeting, Voice & AI, Availability, Calendar, Emergency contacts, Playbooks, Summaries by WhatsApp & email, Call summaries and Your account (which also explains the sign-in code and the automatic sign-out). Each tour shows only when the account can use that part of the app. Tours you've finished get a ✓ on their card. A user with no agents gets "Create your first agent" automatically the first time they sign in.
 

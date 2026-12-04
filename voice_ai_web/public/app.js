@@ -3288,15 +3288,48 @@ function startTour(id) {
   t = { ...t, steps: t.steps.filter((st) => !st.feature || allowed(st.feature)) }; // skip steps for switched-off features
   endTour(true);
   if (location.hash.startsWith("#learn")) location.hash = "call";
-  Object.assign(tourCtx, { tour: t, i: -1, agents: state.agents.length, rules: state.rules.length, playbooks: state.saved.length });
+  Object.assign(tourCtx, { tour: t, i: -1, agents: state.agents.length, rules: state.rules.length, playbooks: state.saved.length, drag: null });
   if (!$("tourRing")) {
     document.body.insertAdjacentHTML("beforeend", '<div class="tour-ring" id="tourRing" aria-hidden="true"></div><div class="tour-card" id="tourCard" role="dialog" aria-live="polite" aria-label="Guided tour"></div>');
+    tourDraggable($("tourCard"));
     document.addEventListener("click", (e) => { // a click on the element a step asked for
       const st = tourCtx.tour?.steps[tourCtx.i];
       if (st?.clickIn && e.target.closest(st.clickIn)) tourCtx.clicked = true;
     }, true);
   }
   setTimeout(() => tourGo(0), 150);
+}
+
+// The card can be dragged (mouse or finger) anywhere except its buttons, e.g. when it covers what you need to click.
+// The place is kept for the rest of the tour (tourCtx.drag); a double-click on its top line hands it back to automatic.
+function tourDraggable(card) {
+  let start = null;
+  card.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || e.target.closest("button, a, input, select, textarea")) return;
+    const r = card.getBoundingClientRect();
+    start = { dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId };
+    card.setPointerCapture(e.pointerId);
+    card.classList.add("dragging");
+    e.preventDefault();
+  });
+  card.addEventListener("pointermove", (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    tourCtx.drag = { x: e.clientX - start.dx, y: e.clientY - start.dy };
+    placeTourCardAt(card, tourCtx.drag);
+  });
+  const end = (e) => { if (start && e.pointerId === start.id) { start = null; card.classList.remove("dragging"); } };
+  card.addEventListener("pointerup", end);
+  card.addEventListener("pointercancel", end);
+  card.addEventListener("dblclick", (e) => { // on the top line (by position: while dragging, the card itself gets the events)
+    const k = card.querySelector(".tc-kicker")?.getBoundingClientRect();
+    if (k && e.clientY >= k.top - 6 && e.clientY <= k.bottom + 6) { tourCtx.drag = null; tourTick(); }
+  });
+}
+// keep a dragged card fully on screen
+function placeTourCardAt(card, p) {
+  const vw = document.documentElement.clientWidth || innerWidth, vh = innerHeight;
+  card.style.left = `${Math.min(Math.max(8, p.x), vw - card.offsetWidth - 8)}px`;
+  card.style.top = `${Math.min(Math.max(8, p.y), vh - card.offsetHeight - 8)}px`;
 }
 
 function tourGo(i) {
@@ -3318,7 +3351,7 @@ function renderTourCard() {
   const t = tourCtx.tour, step = t.steps[tourCtx.i], last = tourCtx.i === t.steps.length - 1;
   const waiting = step.done || step.clickIn || step.auto;
   $("tourCard").innerHTML = `
-    <div class="tc-kicker">${tutEsc(t.icon)} ${tutEsc(t.title)} · step ${tourCtx.i + 1} of ${t.steps.length}</div>
+    <div class="tc-kicker" title="Drag to move · double-click to put it back"><span class="tc-grip" aria-hidden="true">⠿</span>${tutEsc(t.icon)} ${tutEsc(t.title)} · step ${tourCtx.i + 1} of ${t.steps.length}</div>
     <div class="tc-bar"><i style="width:${Math.round(((tourCtx.i + 1) / t.steps.length) * 100)}%"></i></div>
     <h4>${tutEsc(step.title)}</h4><p>${tutText(typeof step.text === "function" ? step.text() : step.text)}</p>
     ${waiting ? '<div class="tc-wait">⏳ Waiting for you…</div>' : ""}
@@ -3359,7 +3392,8 @@ function tourTick() {
     ring.classList.add("lost");
     if (!tourCtx.lostSince) tourCtx.lostSince = performance.now();
     card.querySelector('[data-tc="again"]').hidden = !(step.before && performance.now() - tourCtx.lostSince > 900);
-    card.style.left = `${(vw - cw) / 2}px`; card.style.top = `${Math.max(12, (vh - ch) / 2)}px`;
+    if (tourCtx.drag) placeTourCardAt(card, tourCtx.drag);
+    else { card.style.left = `${(vw - cw) / 2}px`; card.style.top = `${Math.max(12, (vh - ch) / 2)}px`; }
     return;
   }
   tourCtx.lostSince = 0;
@@ -3375,7 +3409,8 @@ function tourTick() {
     else if (r.left - cw - 14 > 0) { left = r.left - cw - 14; top = Math.min(Math.max(12, r.top), vh - ch - 12); } // beside it, left
     else { left = vw - cw - 12; top = vh - ch - 12; }                // it fills the screen: bottom-right corner, out of the way
   }
-  card.style.left = `${left}px`; card.style.top = `${top}px`;
+  if (tourCtx.drag) placeTourCardAt(card, tourCtx.drag); // moved by the user: stay there
+  else { card.style.left = `${left}px`; card.style.top = `${top}px`; }
 }
 
 function finishTour() {

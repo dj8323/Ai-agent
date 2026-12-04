@@ -400,6 +400,7 @@ voice_ai_web/          ── frontend team ──
   target to be visible and to stop moving, outlines it (`.tour-ring.spot-ring`, follows it every frame) with `.spot-tag` (`show.note`),
   gone after 3.5 s or the next pointerdown/key/wheel/touchmove (`clearSpot`). ▶ Step-by-step tour → `startTour(id)` (kept). A new topic
   needs a TOURS entry and a HELP entry. Phones: header/topnav may scroll sideways instead of widening the page (≤700px).
+- **Tour card is draggable** (2026-12-04): `tourDraggable(card)` (pointer events, not on buttons, `touch-action: none`), `tourCtx.drag` kept for the whole tour and used by `tourTick` via `placeTourCardAt` (kept on screen); double-click on the `.tc-kicker` line (checked by position) → automatic again.
 - **Guided tours** (▶ from a Guides card; `TOURS` array in
   app.js; each step has `target` (selector/array/fn), `title`, `text`, and `done()` (auto-advance when the user did it) or
   Next; also `ready`, `clickIn`, `before` (goTab/goCall), `warn`. Engine: `startTour` → `tourGo` → `tourTick` (200 ms:
