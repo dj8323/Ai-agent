@@ -2410,7 +2410,8 @@ function renderCalApp() {
   $("cdStep2Row").hidden = !fresh;
   if (fresh) $("cdStep2").textContent = pv?.kind === "oauth" ? `Sign in to ${pv.name}` : `Connect ${pv.name} with an app password`;
   if (fresh && pv?.kind === "oauth") {
-    const ready = acc?.providers?.[state.calPick];
+    // not known yet (e.g. the first agent: the server is only asked once an agent exists): let the server decide on Sign in
+    const ready = acc?.providers ? !!acc.providers[state.calPick] : true;
     const who = state.calPick === "google" ? "Google" : "Microsoft";
     $("cdOauthText").textContent = !ready
       ? `${who} sign-in isn't set up on this server yet. Ask your SuperAdmin to add the ${who} keys (calendar setup guide).`
