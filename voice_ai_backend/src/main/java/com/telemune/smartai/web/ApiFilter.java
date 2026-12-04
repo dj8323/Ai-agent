@@ -1,6 +1,5 @@
 package com.telemune.smartai.web;
 
-import java.util.List;
 import com.telemune.smartai.service.AgentService;
 import com.telemune.smartai.service.AuthService;
 import com.telemune.smartai.service.LogService;
@@ -20,6 +19,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
@@ -66,8 +66,29 @@ public class ApiFilter extends OncePerRequestFilter {
   }
 
   public static String cookie(HttpServletRequest req) {
-    if (req.getCookies() == null) return null;
-    for (Cookie c : req.getCookies()) if (AuthService.COOKIE.equals(c.getName())) return c.getValue();
+    List<String> all = cookies(req);
+    return all.isEmpty() ? null : all.get(0);
+  }
+
+  /** Every tsa_session cookie the browser sent. A browser can hold an old one for a more specific path (e.g. /smart-ai/api
+   *  from an earlier install) and sends it first, so callers try each one instead of trusting the first. */
+  public static List<String> cookies(HttpServletRequest req) {
+    List<String> out = new java.util.ArrayList<>();
+    if (req.getCookies() == null) return out;
+    for (Cookie c : req.getCookies()) if (AuthService.COOKIE.equals(c.getName()) && c.getValue() != null && !c.getValue().isBlank()) out.add(c.getValue());
+    return out;
+  }
+
+  /** The first sign-in cookie that belongs to a valid session, with its user; null when none does. */
+  public static Map.Entry<String, Map<String, Object>> validSession(HttpServletRequest req, AuthService auth) {
+    List<String> all = cookies(req);
+    for (String t : all) {
+      Map<String, Object> u = auth.userForToken(t);
+      if (u != null) {
+        if (all.size() > 1) log.debug("{} sign-in cookies sent; using the valid one", all.size());
+        return Map.entry(t, u);
+      }
+    }
     return null;
   }
 
@@ -107,8 +128,9 @@ public class ApiFilter extends OncePerRequestFilter {
         chain.doFilter(req, res);
         return;
       }
-      String token = cookie(req);
-      Map<String, Object> user = auth.userForToken(token);
+      Map.Entry<String, Map<String, Object>> found = validSession(req, auth);
+      String token = found == null ? null : found.getKey();
+      Map<String, Object> user = found == null ? null : found.getValue();
       if (user == null) {
         json(res, 401, "Please sign in.");
         return;

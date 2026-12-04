@@ -135,8 +135,9 @@ public class AuthController {
 
   @PostMapping("/api/logout")
   ResponseEntity<Map<String, Object>> logout(@RequestAttribute("ctx") Ctx ctx, HttpServletRequest req) {
-    String token = com.telemune.smartai.web.ApiFilter.cookie(req);
-    Map<String, Object> user = auth.userForToken(token);
+    var found = com.telemune.smartai.web.ApiFilter.validSession(req, auth);
+    String token = found == null ? null : found.getKey();
+    Map<String, Object> user = found == null ? null : found.getValue();
     if (user != null) {
       auth.logout(token);
       logs.activity(ctx, "auth.logout", (String) user.get("username"), null, (String) user.get("id"), (String) user.get("username"));
