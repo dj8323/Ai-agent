@@ -31,7 +31,7 @@ AI, availability, tools), playbooks, calendar, emergency contacts, caller messag
 summaries (with recordings), 📊 Insights, privacy between accounts, the admin dashboard (users, access, agent types,
 settings, site theme, sign-ins, activity log), the SuperAdmin's 🗄 Server page (settings of both apps, live logs, database
 console), the web app (pages, relative redirects, running under a folder, API proxy),
-guides (tours), site themes, light/dark mode and phone layout.
+ⓘ field hints, site themes, light/dark mode and phone layout.
 
 **Not run automatically (they cost money or reach real people):** a live web call with a microphone, AI replies, speech
 providers (OpenAI, AWS, ElevenLabs, Cartesia), WhatsApp and email sending, emergency alerts, backend restart. They are in
@@ -187,7 +187,7 @@ Run after `node uat/run-uat.mjs --keep`, signed in as the tester user and then t
 | UI-04 | Insights | Hover a day, a heat square, the reply line | Tooltips with the numbers | ✅ PASS |
 | UI-05 | Insights | Switch 7 / 30 / 90 days and pick one agent | Every part changes; headline names the agent | ✅ PASS |
 | UI-06 | Insights | Click a recent conversation | Its summary opens | ✅ PASS |
-| UI-07 | Menu | Read the top menu | 📊 Insights · 💬 Conversations · 🤖 Agent studio · 🧭 Guides | ✅ PASS |
+| UI-07 | Menu | Read the top menu | 📊 Insights · 💬 Conversations · 🤖 Agent studio (no Guides since 2026-12-04) | ✅ PASS |
 | UI-08 | Conversations | Open before any call | The looping chat shows (hello, reply, typing dots) with "Start a call or a chat…" | ✅ PASS |
 | UI-09 | Conversations | Start a chat or add the first message, then Clear | The looping chat disappears at the first message and comes back after Clear | ✅ PASS |
 | UI-10 | Conversations | Agent card | AI models as **STT / TTS / LLM** tags with the provider; Tools chips 📅 Calendar, 🚨 Emergency, 📘 Playbook | ✅ PASS |
@@ -198,7 +198,7 @@ Run after `node uat/run-uat.mjs --keep`, signed in as the tester user and then t
 | UI-15 | Agent studio | Open each tab | Profile, Voice & AI, Availability, Tools all open | ✅ PASS |
 | UI-16 | Agent studio | Close with ✕ | Goes back to the page you came from | ✅ PASS |
 | UI-17 | New agent | ＋ New agent | Wizard steps Profile → Voice & AI → Availability → Tools → Review | ✅ PASS |
-| UI-18 | Guides | Open 🧭 Guides, start "Your insights" | 13 tours listed; the tour starts at step 1 of 7 | ✅ PASS |
+| UI-18 | ⓘ hints | New agent → Voice & AI: hover / tap the ⓘ beside Speech-to-text; tap the ⓘ on the Calendar switch in Tools | A one-line explanation shows and closes on moving away; the switch does not flip; on a phone it stays on screen | ✅ PASS (2026-12-04) |
 | UI-19 | Theme | Light/dark button | Every page follows; charts stay readable | ✅ PASS |
 | UI-20 | Phone | Width 375 px | Cards stack in one column; no broken screens (see known issue K-1) | ✅ PASS |
 | UI-21 | Admin | Sign in as admin | Lands on the admin dashboard | ✅ PASS |

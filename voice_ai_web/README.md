@@ -1,6 +1,6 @@
 # voice_ai_web — TelemuneSmartAi web app
 
-The part people see and use: sign-in, the call page with the 🎙 call button, My agents, Tutorials, and the admin
+The part people see and use: sign-in, the call page with the 🎙 call button, Agent studio (with ⓘ hints on every field), and the admin
 dashboard. Plain HTML/CSS/JavaScript, **no framework, no npm dependencies, no build step**.
 A small Node server (`server.js`) serves the pages and forwards every `/api/*` request to **voice_ai_backend**, so the
 browser sees one address: the sign-in cookie and the live reply stream (SSE) work without CORS.
@@ -110,7 +110,8 @@ scripts/make-cert.sh   self-signed HTTPS certificate → certs/
 public/
   login.html        sign in + create account
   index.html        call page + My agents + dialogs (layout + CSS, light/dark theme tokens)
-  app.js            routing, agent setup, call flow, speech in/out, live caller bubble, tours
+  hints.js          ⓘ hints: one line of help beside each field (hover, focus or tap); the texts are in its HINTS list
+  app.js            routing, agent setup, call flow, speech in/out, live caller bubble
   (Voice & AI: speech provider pickers, models and voices per provider, 39 languages ranked by speakers;
    🧰 Tools: calendar, emergency contacts (phone/WhatsApp/email), playbook, call-summary delivery)
   agent-face.js     the cartoon agent on the call card (woman for female voices, man for male voices): talks with the voice, listens, thinks, 20 emotions
